@@ -227,6 +227,31 @@ export function AskPanel({ slug, query }: { slug: string; query: string }) {
             </Alert>
           ) : null}
 
+          {/* The degraded-provider case, which is not an error and not a refusal.
+
+              `runPool` falls back to the `mock` provider whenever every real
+              provider in the pool is cooling down or failing, and on the free
+              tiers this product runs on that is routine rather than exceptional.
+              The mock does not answer: it returns the first ~240 characters of the
+              top chunk with ` [Source 1]` appended (`providers/llm.ts`).
+
+              So without this the panel renders a verbatim slice of one document
+              with a confidence badge and a citation list, indistinguishable from a
+              written answer — which is the most expensive way to be wrong about a
+              RERA compliance question. The action already forwards `providerUsed`;
+              the value was arriving and nothing was reading it. */}
+          {answer.providerUsed === "mock" && !answer.refused ? (
+            <Alert>
+              <TriangleAlert className="size-4" />
+              <AlertTitle>Answer provider unavailable</AlertTitle>
+              <AlertDescription>
+                Every configured model was rate-limited or unreachable, so this is
+                the top matching passage quoted back rather than a written answer.
+                Read the source below, or try again shortly.
+              </AlertDescription>
+            </Alert>
+          ) : null}
+
           <Citations answer={answer} />
 
           {!answer.refused ? <Rating slug={slug} query={query} answer={answer.answer} /> : null}
