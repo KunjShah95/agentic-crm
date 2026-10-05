@@ -460,3 +460,91 @@ page has (`site-visits`, `documents`, `organizations/[id]`), and four inline
 
 The HIGH finding above (no RLS backstop) is untouched by this work and remains
 the larger risk.
+
+---
+
+## Write-path sweep — verified findings
+
+A sweep of the *write* path, run after the read-path work above was closed. Every
+item was verified by reading the call site and its disclosure path before being
+recorded, and none of them is visible to the existing suites:
+
+- `tenant-scope-guard.test.ts` asserts the *string* `workspaceId` appears within
+  16 lines of a `db.<tenantModel>` call, and skips any model with no
+  `workspaceId` column. It therefore cannot see an unvalidated foreign key, and it
+  is structurally blind to `PaymentPlan` and `PaymentMilestone`, whose tenant is
+  derived through `project`.
+- `broker-scope-registry` / `broker-scope-reads` scan the `queries.ts` files under
+  `modules/`. **No action module is in their scope**, so the entire server-action
+  surface is unguarded by the ratchet that now protects reads.
+
+### Closed in `b95fb8a`
+
+| Finding | Severity |
+| --- | --- |
+| `materializeCLP` had no `auth()` and no `requireWorkspaceMember`; reachable unauthenticated over HTTP, both tenant columns caller-supplied | HIGH |
+| `attachPaymentPlan` wrote an unvalidated `paymentPlanId` before the inner check could reject it | MEDIUM |
+| `scheduleVisit` wrote `leadId`/`unitId`/`dealId` unvalidated, disclosing another tenant's contact name + phone, and bypassing broker scoping by omitting `dealId` | HIGH |
+| `exportDealsCsvAction` had no `brokerScopeFilter` — the missed twin of the already-fixed contacts export | MEDIUM |
+
+### Open, verified
+
+1. **`claimLead` forges audit authorship across tenants.**
+   `modules/association/actions.ts:62`. `authed(claimerWorkspaceId)` authorises the
+   *caller's* workspace, and the check at `:67` proves association membership — a
+   strictly weaker relation. Line `:72` then inserts an `Activity` row into
+   `lead.pooledByWorkspaceId`'s table: a different tenant, carrying that tenant's
+   `contactId`, with `createdBy` set to the attacker-side user. The body is
+   templated, so this is forged authorship rather than free-text injection — but
+   for a product sold on "a complete record of what happened and when", that is a
+   real integrity break. The `findUnique({ where: { id } })` at `:64` also has no
+   tenant predicate, making the action an existence oracle over `AssociationLead`
+   ids database-wide.
+
+2. **`generateCostSheet` validates `unitId` but not `dealId`.**
+   `modules/costSheet/actions.ts:18`. The sibling field in the same parsed object
+   is checked, so this reads as an oversight rather than a decision. `CostSheet.dealId`
+   is a real FK. Presently write-only — `Deal.costSheetsAsDeal` is read only by
+   `scripts/check-duplicates.ts` — which makes it a cross-tenant reference that
+   becomes a live pricing leak the moment that relation is read.
+
+3. **`onboardBroker` accepts an arbitrary `userId`.**
+   `modules/brokers/actions.ts:17`. Same class as the documented `assignCommission`
+   `brokerId`, but a different action and a different model, so an additional
+   instance. `resolveViewerScope` resolves `brokerId` by `{ workspaceId, userId }`,
+   so a user later added to the workspace silently inherits the broker book. The
+   FK also gives an existence oracle over `User` ids.
+
+4. **`createReferral` accepts an arbitrary `contactId`.**
+   `modules/association/actions.ts:92`. Association membership is checked for both
+   workspaces; `contactId` and `dealId` are not checked at all. Disclosed as a name
+   via `modules/association/queries.ts:16`. The far workspace need not be an
+   association member — the attacker names both ends.
+
+## Background work that does not survive serverless
+
+Distinct from the tenant findings above: these lose *work*, not data, and they are
+invisible locally because one long-lived process behaves correctly.
+
+5. **The RAG embedding queue is process-local.** `modules/rag/queue.ts:24` is
+   `const queue: QueueItem[] = []`, drained by promise continuations. The retry
+   timer at `:142` and the `SIGTERM` drain at `:155` assume a process that stays
+   alive. The durable worklist already exists — `findChunksNeedingEmbedding`, i.e.
+   `embedding IS NULL` — but nothing scans it on a schedule. **Uploaded documents
+   can sit in `PROCESSING` indefinitely on Vercel.** A cron drain over that
+   worklist is the fix. Until then the UI shows `Indexing` as a state distinct from
+   `Searchable`, so the failure is visible rather than silent.
+
+6. **`invalidateDocuments` can decide not to invalidate.**
+   `modules/rag/cache.ts:192`. It chooses whether to bump the tenant version by
+   looking for the changed document in the local `rag:bydoc:*` reverse index. With
+   `REDIS_URL` unset that index is per-instance, so a mutation handled on instance
+   A finds nothing for a document cached on instance B, returns
+   `{ invalidated: false, mode: "warm" }`, and does not bump — even single-instance
+   after a cold start.
+
+7. **One transient Redis error disables semantic-cache invalidation permanently.**
+   `modules/rag/semantic-cache.ts:48`. The `error` handler sets `enabled = false`
+   with no reset path. `invalidateScope` then returns immediately, so the instance
+   stops clearing the shared cache for the rest of its life, and healthy instances
+   keep serving pre-mutation answers for the full 24h TTL.
