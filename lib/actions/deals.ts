@@ -4,7 +4,7 @@ import { auth } from "@/lib/auth"
 import { db } from "@/lib/db"
 import { handleAction, type Result } from "@/lib/actions"
 import { AppError } from "@/lib/errors"
-import { canManageData, requireWorkspaceMember } from "@/lib/permissions"
+import { brokerScopeFilter, canManageData, requireWorkspaceMember, resolveViewerScope } from "@/lib/permissions"
 import { isWonKind, type StageKind } from "@/lib/pipeline-stages"
 import { dealSchema, pipelineStageSchema, reorderStagesSchema, bulkMoveDealsSchema, bulkAssignDealsSchema, bulkTagDealsSchema } from "@/lib/validators"
 
@@ -263,8 +263,22 @@ export async function exportDealsCsvAction(
     const userId = requireUserId(session?.user?.id)
     await requireWorkspaceMember(workspaceId, userId)
 
+    /* The exact twin of `exportContactsCsvAction`, which was fixed for precisely
+       this and says so in a comment: the export is the widest leak in the app,
+       because it is the one action that returns the whole set in one response
+       regardless of what the table above it showed. The deals twin was missed.
+
+       A BROKER hitting "Export CSV" got every deal in the tenant — title, stage,
+       value, probability — plus the linked contact's email and the deal owner's
+       email, while `deals-table.tsx` showed them only their own book. And when
+       `dealIds` is omitted the `where` degrades to the bare workspace filter, so
+       the action is a whole-tenant export as a public endpoint. */
+    const scope = await resolveViewerScope(workspaceId, userId)
+    if (!scope) throw new AppError("FORBIDDEN", "You're not a member of this workspace.", 403)
+
     const where = {
       workspaceId,
+      ...brokerScopeFilter(scope.role, scope.brokerId),
       ...(dealIds && dealIds.length > 0 ? { id: { in: dealIds } } : {}),
     }
 
