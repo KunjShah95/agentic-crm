@@ -302,3 +302,11 @@ docs/architecture/   system design + diagrams
 > `Unsupported` in the Prisma schema, so embedding reads/writes go through
 > raw SQL helpers inside `modules/rag` — keep that in mind if you touch
 > Prisma-level queries against RAG tables.
+
+---
+
+## Case study
+
+The full write-up of Estate360 (problem, architecture, trade-offs and results) lives at **[kunjshah.in/projects/estate360](https://kunjshah.in/projects/estate360)**.
+
+Built by [Kunj Shah](https://kunjshah.in), AI engineer.
