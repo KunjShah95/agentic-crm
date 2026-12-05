@@ -1,137 +1,106 @@
-import NextAuth from "next-auth"
-import Credentials from "next-auth/providers/credentials"
-import Google from "next-auth/providers/google"
-import bcrypt from "bcryptjs"
-import { z } from "zod"
+import { cache } from "react"
+import { cookies } from "next/headers"
 
 import { db } from "@/lib/db"
+import { ACTIVE_WORKSPACE_COOKIE, type AppSession } from "@/lib/auth-types"
+import { createClient } from "@/utils/supabase/server"
 
-async function loadMemberships(userId: string) {
+export type { AppSession, WorkspaceLite } from "@/lib/auth-types"
+export { ACTIVE_WORKSPACE_COOKIE } from "@/lib/auth-types"
+
+/** The subset of a Supabase auth user this module needs. */
+export type SupabaseAuthUser = {
+  id: string
+  email?: string | null
+  user_metadata?: Record<string, unknown>
+}
+
+/**
+ * Map a Supabase Auth identity to the app's own `User` row.
+ *
+ * The app's FK graph (memberships, owned contacts, billing) points at
+ * `public.User.id`, so that row stays the identity everything else references.
+ * `authUserId` is the bridge. Accounts created before the migration are claimed
+ * by email on their first Supabase sign-in; an email already claimed by a
+ * different auth identity is refused rather than silently re-pointed.
+ */
+export async function resolveAppUser(authUser: SupabaseAuthUser) {
+  const linked = await db.user.findUnique({ where: { authUserId: authUser.id } })
+  if (linked) return linked
+
+  if (!authUser.email) return null
+
+  const metadataName = authUser.user_metadata?.name
+  const name = typeof metadataName === "string" && metadataName ? metadataName : undefined
+
+  const byEmail = await db.user.findUnique({ where: { email: authUser.email } })
+  if (!byEmail) {
+    // A Supabase identity with no app profile yet (e.g. first OAuth sign-in).
+    // Create the profile so the session is usable; workspace membership is
+    // still required before any tenant data is reachable.
+    return db.user.create({
+      data: {
+        email: authUser.email,
+        name: name ?? authUser.email.split("@")[0],
+        authUserId: authUser.id,
+      },
+    })
+  }
+  if (byEmail.authUserId && byEmail.authUserId !== authUser.id) return null
+
+  return db.user.update({
+    where: { id: byEmail.id },
+    data: { authUserId: authUser.id, ...(name ? { name } : {}) },
+  })
+}
+
+/**
+ * Drop-in replacement for the NextAuth `auth()` helper.
+ *
+ * Returns null when there is no valid Supabase session. Wrapped in React
+ * `cache` so the auth round-trip and membership queries run once per request
+ * even though layouts, pages, and actions all call it.
+ */
+export const auth = cache(async (): Promise<AppSession | null> => {
+  const cookieStore = await cookies()
+  const supabase = createClient(cookieStore)
+
+  const {
+    data: { user },
+    error,
+  } = await supabase.auth.getUser()
+  if (error || !user) return null
+
+  const appUser = await resolveAppUser(user)
+  if (!appUser) return null
+
   const memberships = await db.workspaceMember.findMany({
-    where: { userId },
+    where: { userId: appUser.id },
     orderBy: { createdAt: "asc" },
     include: {
       workspace: { select: { id: true, slug: true, name: true } },
     },
   })
-  return memberships.map((m) => ({
+
+  const workspaces = memberships.map((m) => ({
     id: m.workspaceId,
     slug: m.workspace.slug,
     name: m.workspace.name,
     role: m.role,
   }))
-}
 
-type TokenExtra = {
-  id?: string
-  avatarUrl?: string | null
-  activeWorkspaceId?: string | null
-  workspaces?: { id: string; slug: string; name: string; role: string }[]
-}
+  const requested = cookieStore.get(ACTIVE_WORKSPACE_COOKIE)?.value
+  const activeWorkspaceId =
+    workspaces.find((w) => w.id === requested)?.id ?? workspaces[0]?.id ?? null
 
-/**
- * NextAuth v5 uses AUTH_URL (or legacy NEXTAUTH_URL) as the absolute origin for
- * every auth action, overriding the request host. A loopback value copied from a
- * local .env — e.g. http://localhost:3000 — makes deployed callback and error
- * pages redirect to localhost, so sign-in fails on the live domain. In a hosted
- * environment we trust the incoming request host instead (trustHost is enabled
- * below), which also keeps preview and custom domains working.
- */
-function dropLoopbackAuthUrl() {
-  const url = process.env.AUTH_URL ?? process.env.NEXTAUTH_URL
-  const isLoopback = !!url && /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?\/?$/i.test(url)
-  if (!isLoopback) return
-  if (process.env.VERCEL || process.env.NODE_ENV === "production") {
-    delete process.env.AUTH_URL
-    delete process.env.NEXTAUTH_URL
+  return {
+    user: {
+      id: appUser.id,
+      name: appUser.name,
+      email: appUser.email,
+      image: appUser.avatarUrl,
+    },
+    activeWorkspaceId,
+    workspaces,
   }
-}
-dropLoopbackAuthUrl()
-
-export const { handlers, auth, signIn, signOut } = NextAuth({
-  session: { strategy: "jwt", maxAge: 30 * 24 * 60 * 60 },
-  pages: {
-    signIn: "/login",
-  },
-  trustHost: true,
-  providers: [
-    Credentials({
-      name: "Email & password",
-      credentials: {
-        email: { label: "Email", type: "email" },
-        password: { label: "Password", type: "password" },
-      },
-      async authorize(credentials) {
-        const parsed = z
-          .object({ email: z.string().email(), password: z.string().min(1) })
-          .safeParse(credentials)
-        if (!parsed.success) return null
-
-        const user = await db.user.findUnique({
-          where: { email: parsed.data.email },
-        })
-        if (!user?.passwordHash) return null
-
-        const valid = await bcrypt.compare(parsed.data.password, user.passwordHash)
-        if (!valid) return null
-
-        return {
-          id: user.id,
-          name: user.name,
-          email: user.email,
-          image: user.avatarUrl,
-        }
-      },
-    }),
-    // Dormant until GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET are set in .env
-    ...(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
-      ? [
-          Google({
-            clientId: process.env.GOOGLE_CLIENT_ID,
-            clientSecret: process.env.GOOGLE_CLIENT_SECRET,
-          }),
-        ]
-      : []),
-  ],
-  callbacks: {
-    async jwt({ token, user, trigger, session }) {
-      const t = token as unknown as TokenExtra
-
-      if (user?.id) {
-        t.id = user.id
-        t.avatarUrl = user.image ?? null
-        t.workspaces = await loadMemberships(user.id)
-        t.activeWorkspaceId = t.workspaces[0]?.id ?? null
-      }
-
-      // Workspace switch / post-invite refresh from the client (useSession().update)
-      if (trigger === "update") {
-        t.workspaces = await loadMemberships(t.id ?? "")
-        const update = session as { activeWorkspaceId?: string | null } | undefined
-        if (update?.activeWorkspaceId) {
-          t.activeWorkspaceId = update.activeWorkspaceId
-        } else {
-          t.activeWorkspaceId = t.workspaces[0]?.id ?? null
-        }
-      }
-
-      return token
-    },
-    async session({ session, token }) {
-      const s = session as {
-        user?: { id?: string; image?: string | null }
-        activeWorkspaceId?: string | null
-        workspaces?: { id: string; slug: string; name: string; role: string }[]
-      }
-      const t = token as unknown as TokenExtra
-
-      if (s.user) {
-        s.user.id = t.id ?? ""
-        s.user.image = t.avatarUrl ?? null
-      }
-      s.activeWorkspaceId = t.activeWorkspaceId ?? null
-      s.workspaces = t.workspaces ?? []
-      return session
-    },
-  },
 })

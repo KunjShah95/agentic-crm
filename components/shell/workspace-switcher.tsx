@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
-import { useSession } from "next-auth/react"
+import { useSession } from "@/lib/auth-client"
 import { toast } from "sonner"
 import { Check, ChevronsUpDown, LoaderCircle, Plus } from "lucide-react"
 

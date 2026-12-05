@@ -1,6 +1,6 @@
 import type { Metadata } from "next"
 import { Fraunces, Inter, JetBrains_Mono } from "next/font/google"
-import { SessionProvider } from "next-auth/react"
+import { SessionProvider } from "@/lib/auth-client"
 import { Toaster } from "@/components/ui/sonner"
 import { ThemeProvider } from "@/components/theme-provider"
 import { AnalyticsGate } from "@/components/analytics/analytics-gate"

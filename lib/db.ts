@@ -1,5 +1,6 @@
 import { PrismaPg } from "@prisma/adapter-pg"
 import { PrismaClient } from "@/lib/generated/prisma/client"
+import { currentTenant, isRlsEnforced, runWithTenant, TENANT_GUC } from "./tenant-context"
 
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient }
 
@@ -131,8 +132,58 @@ function createClient() {
   return new PrismaClient({ adapter })
 }
 
-export const db = globalForPrisma.prisma ?? createClient()
+/**
+ * RLS enforcement extension.
+ *
+ * Policies read `app.current_tenant_id`, which must be set transaction-locally
+ * on the connection that runs the query. When a tenant is in scope and we are
+ * not already inside `withTenantTransaction`, each operation is executed in a
+ * short transaction that sets the GUC first. Outside a tenant context the query
+ * runs as before (maintenance jobs, auth lookups), so enabling this does not
+ * change those paths.
+ *
+ * The extension is always installed but is a pass-through unless
+ * `RLS_ENFORCE` is on, which keeps `db`'s type stable.
+ */
+function withTenantGuc(client: PrismaClient) {
+  return client.$extends({
+    query: {
+      $allModels: {
+        async $allOperations({ model, operation, args, query }) {
+          const tenant = currentTenant()
+          if (!isRlsEnforced() || !tenant || tenant.inTransaction) return query(args)
+          return client.$transaction(async (tx) => {
+            await tx.$executeRaw`SELECT set_config(${TENANT_GUC}, ${tenant.workspaceId}, true)`
+            const delegate = (tx as unknown as Record<string, Record<string, (a: unknown) => unknown>>)[model]
+            return delegate[operation](args)
+          })
+        },
+      },
+    },
+  })
+}
+
+const base = globalForPrisma.prisma ?? createClient()
 
 if (process.env.NODE_ENV !== "production") {
-  globalForPrisma.prisma = db
+  globalForPrisma.prisma = base
+}
+
+export const db = withTenantGuc(base)
+
+/**
+ * Run a unit of work in one transaction with the tenant GUC set.
+ *
+ * Prefer this over `db.$transaction` for tenant-scoped writes: under RLS the
+ * GUC has to be set on the transaction, and this also tells the per-query
+ * extension not to open nested transactions.
+ */
+export function withTenantTransaction<T>(
+  workspaceId: string,
+  fn: (tx: Parameters<Parameters<typeof db.$transaction>[0]>[0]) => Promise<T>,
+): Promise<T> {
+  return db.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT set_config(${TENANT_GUC}, ${workspaceId}, true)`
+    return runWithTenant({ workspaceId, inTransaction: true }, () => fn(tx))
+  })
 }

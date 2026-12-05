@@ -5,6 +5,7 @@ import { addDays } from "date-fns"
 
 import { auth } from "@/lib/auth"
 import { db } from "@/lib/db"
+import { writeAudit } from "@/lib/audit"
 import { handleAction, type Result } from "@/lib/actions"
 import { AppError } from "@/lib/errors"
 import { canInvite, hasMinRole, isOwner, requireWorkspaceMember } from "@/lib/permissions"
@@ -225,6 +226,14 @@ export async function removeMemberAction(
 
     await db.workspaceMember.delete({
       where: { workspaceId_userId: { workspaceId, userId } },
+    })
+    await writeAudit({
+      workspaceId,
+      actorId,
+      action: "member.removed",
+      entity: "WorkspaceMember",
+      entityId: userId,
+      meta: { removedRole: target.role },
     })
     return { ok: true }
   })
