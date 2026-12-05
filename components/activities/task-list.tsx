@@ -1,13 +1,11 @@
 "use client"
 
-import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import { CheckCircle2, Circle, ListTodo, Trash2 } from "lucide-react"
 
 import { completeTaskAction, deleteTaskAction } from "@/lib/actions/activities"
 import { formatDate, relativeTime } from "@/lib/format"
-import { Badge } from "@/components/ui/badge"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Button } from "@/components/ui/button"
 import {
@@ -34,7 +32,6 @@ type Task = {
 
 export function TaskList({
   workspaceId,
-  workspaceSlug,
   tasks,
   emptyMessage,
 }: {
@@ -137,26 +134,6 @@ export function TaskList({
                 column now yields, the badge truncates inside it, and the delete
                 button stays pinned because it is genuinely `shrink-0`. */}
             <div className="flex min-w-0 basis-full flex-wrap items-start gap-1 sm:basis-auto sm:justify-end">
-              {task.deal && (
-                <Link
-                  href={`/${workspaceSlug}/deals/${task.deal.id}`}
-                  className="min-w-0 max-w-full"
-                >
-                  <Badge variant="secondary" className="block max-w-full truncate text-[11px]">
-                    {task.deal.title}
-                  </Badge>
-                </Link>
-              )}
-              {task.contact && (
-                <Link
-                  href={`/${workspaceSlug}/contacts/${task.contact.id}`}
-                  className="min-w-0 max-w-full"
-                >
-                  <Badge variant="outline" className="block max-w-full truncate text-[11px]">
-                    {task.contact.firstName} {task.contact.lastName}
-                  </Badge>
-                </Link>
-              )}
               <AlertDialog>
                 <AlertDialogTrigger
                   render={

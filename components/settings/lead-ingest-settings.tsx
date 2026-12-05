@@ -3,7 +3,7 @@
 import { useEffect, useState, useSyncExternalStore, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
-import { AlertTriangle, Check, Copy, KeyRound, LoaderCircle, Radio, RotateCcw } from "lucide-react"
+import { Check, Copy, KeyRound, LoaderCircle, Radio, RotateCcw } from "lucide-react"
 
 import {
   getIngestStatusAction,
@@ -19,7 +19,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
 import { Switch } from "@/components/ui/switch"
 import { Label } from "@/components/ui/label"
 
@@ -158,19 +157,7 @@ export function LeadIngestSettings({
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="flex items-center gap-2">
-            {loading ? (
-              <Badge variant="secondary">Checking…</Badge>
-            ) : configured ? (
-              <Badge className="gap-1">
-                <Check className="size-3" /> Configured
-              </Badge>
-            ) : (
-              <Badge variant="destructive" className="gap-1">
-                <AlertTriangle className="size-3" /> Not configured
-              </Badge>
-            )}
-          </div>
+          <div className="flex items-center gap-2" />
 
           {revealed ? (
             <div className="space-y-2 rounded-sm border border-status-caution-fg/25 bg-status-caution-bg p-3">

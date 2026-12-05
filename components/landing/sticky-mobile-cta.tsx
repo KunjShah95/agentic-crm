@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { useSession } from "next-auth/react"
+import { useSession } from "@/lib/auth-client"
 import { Button } from "@/components/ui/button"
 import { ArrowRight } from "lucide-react"
 import { GTM_EVENTS, trackEvent } from "@/lib/analytics"

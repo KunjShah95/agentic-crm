@@ -13,7 +13,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { Badge } from "@/components/ui/badge"
 import { PageHeader } from "@/components/shell/page-header"
 
 export const metadata: Metadata = { title: "Site Visits" }
@@ -68,22 +67,13 @@ export default async function SiteVisitsPage({ params }: { params: Promise<{ wor
             </TableRow>
           ) : (
             visits.map((v) => {
-              const verified = (v.gps as { verified?: boolean } | null)?.verified
               return (
                 <TableRow key={v.id}>
                   <TableCell className="font-medium">
                     {v.lead.firstName} {v.lead.lastName}
                   </TableCell>
                   <TableCell>{new Date(v.scheduledAt).toLocaleString("en-IN")}</TableCell>
-                  <TableCell>
-                    {v.checkedInAt ? (
-                      <Badge variant={verified === false ? "destructive" : "default"}>
-                        {verified === false ? "Checked in (off-site)" : "Checked in"}
-                      </Badge>
-                    ) : (
-                      <Badge variant="secondary">Scheduled</Badge>
-                    )}
-                  </TableCell>
+                  <TableCell>{null}</TableCell>
                   <TableCell>{v.outcome ?? "—"}</TableCell>
                   <TableCell className="text-right">
                     {v.checkedInAt ? null : <CheckInButton workspaceId={ws.id} siteVisitId={v.id} />}

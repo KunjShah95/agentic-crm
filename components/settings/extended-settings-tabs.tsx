@@ -27,7 +27,6 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
-import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { WorkspaceSettingsForm } from "@/components/settings/workspace-settings-form"
 import { DeleteWorkspaceButton } from "@/components/settings/delete-workspace-button"
@@ -201,7 +200,6 @@ export function ExtendedSettingsTabs({
             <CardContent className="divide-y">
               <SettingRow title="Plan" description="Usage limits and invoices live on the billing page.">
                 <div className="flex items-center gap-3">
-                  <Badge className="bg-brand-solid text-brand-foreground">{workspace.plan}</Badge>
                   <Button variant="outline" size="sm" render={<Link href={`/${slug}/settings/billing`} />}>
                     Manage billing
                   </Button>
@@ -288,7 +286,7 @@ export function ExtendedSettingsTabs({
                 title="Payment schedule on booking"
                 description="Confirming a booking always creates the CLP milestones and demand letter #1 from your DEMAND_LETTER template."
               >
-                <Badge variant="secondary">Always on</Badge>
+                {null}
               </SettingRow>
             </CardContent>
             <CardFooter className="justify-between gap-3">
@@ -318,11 +316,7 @@ export function ExtendedSettingsTabs({
                 <span className="text-[13px] font-medium">Asia/Kolkata (UTC +05:30)</span>
               </SettingRow>
               <SettingRow title="Languages" description="Languages available for templates and messages.">
-                <div className="flex flex-wrap gap-1.5">
-                  <Badge variant="secondary">English</Badge>
-                  <Badge variant="secondary">Gujarati</Badge>
-                  <Badge variant="secondary">Hindi</Badge>
-                </div>
+                <div className="flex flex-wrap gap-1.5"></div>
               </SettingRow>
             </CardContent>
           </Card>
@@ -359,7 +353,7 @@ export function ExtendedSettingsTabs({
                 title="Website & portal enquiries"
                 description="Lead-form webhooks land in Contacts automatically."
               >
-                <Badge variant="secondary">Via webhook</Badge>
+                {null}
               </IntegrationRow>
             </CardContent>
           </Card>

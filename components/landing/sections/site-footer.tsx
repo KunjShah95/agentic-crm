@@ -53,7 +53,7 @@ export function SiteFooter({
        with a thumb: the page simply could not scroll far enough to bring it
        under the CTA's 66px strip. `pb-24` = 96px clears the 66px CTA plus its
        own padding. From `md` up the CTA does not render, so `pb-10` is restored. */
-    <footer className="relative overflow-hidden bg-[#0B1C3D] text-[#E9EDF5] pb-24 md:pb-10 dark:bg-[#0A1428]">
+    <footer className="relative overflow-hidden bg-[oklch(0.14_0.006_264)] text-[#E9EDF5] pb-24 md:pb-10">
       {/* ——— texture layers (static, aria-hidden) ——— */}
       <div aria-hidden className="pointer-events-none absolute inset-0">
         {/* blueprint grid */}

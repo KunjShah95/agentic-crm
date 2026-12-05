@@ -2,7 +2,6 @@ import Link from "next/link"
 import { AlertTriangle, Clock, CircleDashed } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { db } from "@/lib/db"
-import { Badge } from "@/components/ui/badge"
 
 export async function FollowUpNudge({ workspaceId, workspaceSlug }: { workspaceId: string; workspaceSlug: string }) {
   const now = new Date()
@@ -172,7 +171,6 @@ function NudgePanel({
   tone,
   icon: Icon,
   title,
-  count,
   emptyHint,
   children,
 }: {
@@ -190,12 +188,6 @@ function NudgePanel({
         {/* Section title: 13px/600 sans. Fraunces belongs to the page h1 and
             stat numerals only — a serif at this size reads as a mistake. */}
         <h3 className="text-[13px] font-semibold leading-5">{title}</h3>
-        <Badge
-          variant="outline"
-          className="ml-auto h-5 rounded-full border-current/25 bg-background/60 px-1.5 text-[10px] tabular-nums text-current"
-        >
-          {count}
-        </Badge>
       </div>
       <div className="space-y-1.5">{children}</div>
       <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">{emptyHint}</p>

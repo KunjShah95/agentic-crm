@@ -60,7 +60,7 @@ export function WorkflowsSection() {
 
       <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
         {/* ── Feature cell: the ranked queue, on a bronze gradient ground ── */}
-        <div className="relative overflow-hidden rounded-md border border-border/70 p-6 sm:col-span-2 lg:col-span-4">
+        <div className="spotlight relative overflow-hidden rounded-md border border-border/70 p-6 sm:col-span-2 lg:col-span-4">
           <div
             aria-hidden
             className="absolute inset-0 -z-10 bg-gradient-to-br from-brand/[0.09] via-brand/[0.03] to-transparent"
@@ -128,7 +128,7 @@ export function WorkflowsSection() {
         />
 
         {/* ── Full-width closer: a real cost-sheet breakdown, not a claim ── */}
-        <div className="rounded-md border border-border/70 bg-surface-sunken p-6 sm:col-span-2 lg:col-span-6">
+        <div className="spotlight rounded-md border border-border/70 bg-surface-sunken p-6 sm:col-span-2 lg:col-span-6">
           <div className="grid gap-8 lg:grid-cols-[1fr_1.1fr] lg:items-center">
             <div>
               <span className="flex size-8 items-center justify-center rounded-sm bg-foreground text-background">
@@ -185,7 +185,7 @@ function Cell({ icon: Icon, title, detail }: Workflow) {
        that is allowed to change. The border step was `hover:border-border` on a
        base of `border-border/70`, a 30%-opacity change nobody can see; it now
        matches every other non-interactive card on the site. */
-    <div className="group rounded-md border border-border/70 bg-card p-5 transition-colors duration-200 hover:border-foreground/20 sm:col-span-2">
+    <div className="group spotlight rounded-md border border-border/70 bg-card p-5 transition-[border-color,transform,box-shadow] duration-300 hover:-translate-y-0.5 hover:shadow-[0_18px_40px_-24px_oklch(0.45_0.12_60/0.35)] sm:col-span-2">
       <span className="flex size-8 items-center justify-center rounded-sm bg-muted text-foreground transition-colors duration-200 group-hover:bg-brand group-hover:text-brand-foreground">
         <Icon className="size-4" aria-hidden />
       </span>

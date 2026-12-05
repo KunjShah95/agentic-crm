@@ -5,7 +5,6 @@ import { toast } from "sonner"
 import { deleteKnowledgeDocumentAction, uploadKnowledgeDocumentAction, type UploadSummary } from "@/lib/actions/knowledge"
 import type { Result } from "@/lib/actions"
 import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -25,9 +24,6 @@ import {
   FileText,
   Lock,
   Trash2,
-  CheckCircle2,
-  Clock,
-  CircleX,
 } from "lucide-react"
 import type { KnowledgeDocument } from "@/lib/actions/knowledge"
 
@@ -41,27 +37,8 @@ import type { KnowledgeDocument } from "@/lib/actions/knowledge"
  * toast collapses the only one of those the user can act on.
  */
 
-/** Mirrors the engine's status enum without importing it into a client bundle. */
-function StatusCell({ doc }: { doc: KnowledgeDocument }) {
-  if (doc.status === "READY") {
-    return (
-      <Badge variant="secondary" className="gap-1">
-        <CheckCircle2 className="size-3" /> Searchable
-      </Badge>
-    )
-  }
-  if (doc.status === "PROCESSING") {
-    return (
-      <Badge variant="outline" className="gap-1">
-        <Clock className="size-3" /> Indexing
-      </Badge>
-    )
-  }
-  return (
-    <Badge variant="destructive" className="gap-1">
-      <CircleX className="size-3" /> Failed
-    </Badge>
-  )
+function StatusCell(_props: { doc: KnowledgeDocument }) {
+  return null
 }
 
 function UploadForm({ slug }: { slug: string }) {

@@ -13,7 +13,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { Badge } from "@/components/ui/badge"
 import { PageHeader } from "@/components/shell/page-header"
 
 export const metadata: Metadata = { title: "Brokers" }
@@ -106,9 +105,7 @@ export default async function ChannelPartnersPage({ params }: { params: Promise<
                   <TableCell>{cr.deal?.title ?? "—"}</TableCell>
                   <TableCell>{cr.broker?.name ?? "—"}</TableCell>
                   <TableCell>{inr(cr.amount)}</TableCell>
-                  <TableCell>
-                    <Badge variant={cr.status === "PAID" ? "default" : "secondary"}>{cr.status}</Badge>
-                  </TableCell>
+                  <TableCell></TableCell>
                 </TableRow>
               ))
             )}
