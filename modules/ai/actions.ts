@@ -3,9 +3,8 @@
 import { db } from "@/lib/db"
 import { requireWorkspaceMember } from "@/lib/permissions"
 import { auth } from "@/lib/auth"
-import { scheduleFollowUps } from "./scheduler"
-import { calcLeadScore } from "@/modules/leadIngest/scoring"
-import { suggestActions } from "./suggest"
+import { runAgent, logAgentActivity, verifyActivityIds, type AgentResult } from "@/modules/agents"
+import type { SuggestedAction } from "./suggest"
 
 /**
  * Resolve the acting user from the session and prove workspace membership.
@@ -27,10 +26,15 @@ async function authed(workspaceId: string) {
 
 export async function createFollowUps(workspaceId: string, contactId: string) {
   const userId = await authed(workspaceId)
-  const contact = await db.contact.findFirst({ where: { id: contactId, workspaceId } })
-  if (!contact) throw new Error("Contact not found")
-  const score = contact.leadScore ?? calcLeadScore({ source: contact.leadSource ?? undefined, config: (contact.requirementsJson as Record<string, unknown> | null)?.bhk as string | undefined })
-  const rows = scheduleFollowUps({ leadScore: score, createdAt: contact.createdAt, now: new Date() })
+
+  // Delegate the cadence computation to the Phase-2 `scheduler` agent. The agent
+  // is read-only; persistence stays here, on the same activity rows as before.
+  const result: AgentResult = await runAgent("scheduler", workspaceId, { contactId })
+  const output = result.output as { error?: string; activities?: Array<{ type: string; body: string; scheduledAt: Date; channel?: string }> }
+
+  if (output.error === "contact not found") throw new Error("Contact not found")
+
+  const rows = output.activities ?? []
   const created = []
   for (const r of rows) {
     const act = await db.activity.create({
@@ -47,22 +51,31 @@ export async function createFollowUps(workspaceId: string, contactId: string) {
     })
     created.push(act)
   }
+
+  // Verification Engine: a non-throwing write is not proof the work exists.
+  // Re-query the source of truth for the ids we just created, then report.
+  const verification = await verifyActivityIds(workspaceId, created.map((a) => a.id))
+  // Append-only audit of what the agent did + whether it verified.
+  await logAgentActivity({
+    workspaceId,
+    contactId,
+    actorId: userId,
+    body:
+      `Agent created ${created.length} follow-up(s); verification=${verification.status} ` +
+      `(${verification.matched}/${verification.expected}).`,
+  })
+
   return created
 }
 
 export async function getNextBestActions(workspaceId: string, contactId: string) {
   await authed(workspaceId)
-  const contact = await db.contact.findFirst({ where: { id: contactId, workspaceId }, include: { activities: { orderBy: { createdAt: "desc" }, take: 1 } } })
-  if (!contact) throw new Error("Contact not found")
-  const deal = await db.deal.findFirst({ where: { contactId, workspaceId }, select: { bookingStage: true } })
-  const last = contact.activities[0]
-  const daysIdle = last ? Math.floor((Date.now() - new Date(last.createdAt).getTime()) / 86400000) : 999
-  return suggestActions({
-    leadScore: contact.leadScore,
-    bookingStage: deal?.bookingStage ?? "INQUIRY",
-    daysSinceLastActivity: daysIdle,
-    lastActivityType: last?.type ?? null,
-    hasPhone: !!contact.phone,
-    hasEmail: !!contact.email,
-  })
+
+  // Delegate to the Phase-2 `qualifier` agent; it performs the same tenant-scoped
+  // reads and reuses `suggestActions`. Surface "contact not found" as before.
+  const result: AgentResult = await runAgent("qualifier", workspaceId, { contactId })
+  const output = result.output as { error?: string; recommendations?: SuggestedAction[] }
+
+  if (output.error === "contact not found") throw new Error("Contact not found")
+  return output.recommendations ?? []
 }

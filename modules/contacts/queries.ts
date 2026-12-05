@@ -167,3 +167,34 @@ export async function getContactsByHandle(
   }
   return results
 }
+
+/**
+ * First/last touch plus the full ordered source history for one contact.
+ *
+ * Visibility follows the same rule as the contact itself: a broker reaches a
+ * contact through their deals, so the history is gated by the contact lookup
+ * before any touch is read.
+ */
+export async function getLeadSourceHistory(scope: ViewerScope, contactId: string) {
+  const contact = await db.contact.findFirst({
+    where: {
+      id: contactId,
+      workspaceId: scope.workspaceId,
+      ...brokerContactScope(scope.role, scope.brokerId),
+    },
+    select: { id: true, firstName: true, lastName: true, leadSource: true, createdAt: true },
+  })
+  if (!contact) return null
+
+  const touches = await db.leadTouch.findMany({
+    where: { workspaceId: scope.workspaceId, contactId },
+    orderBy: { occurredAt: "asc" },
+  })
+
+  return {
+    contact,
+    firstTouch: touches[0] ?? null,
+    lastTouch: touches[touches.length - 1] ?? null,
+    touches,
+  }
+}

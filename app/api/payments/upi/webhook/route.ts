@@ -22,6 +22,12 @@ function verifyRazorpaySignature(body: string, signature: string | null): boolea
   }
 }
 
+type RazorpayPaymentEntity = {
+  id?: string
+  amount?: number
+  notes?: Record<string, string>
+}
+
 export async function POST(req: Request) {
   const rawBody = await req.text()
   const signature = req.headers.get("x-razorpay-signature")
@@ -38,18 +44,27 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Invalid JSON" }, { status: 400 })
   }
 
-  const paymentId = body.paymentId ?? body.payment_id ?? body.id
+  // Razorpay sends { event, payload: { payment: { entity: {...} } } }; older
+  // integrations and tests post a flat body. Accept both, preferring the
+  // nested entity for the provider id and captured amount.
+  const payload = body.payload as { payment?: { entity?: RazorpayPaymentEntity } } | undefined
+  const entity = payload?.payment?.entity
+  const paymentId = body.paymentId ?? body.payment_id ?? entity?.notes?.paymentId ?? body.id
   const status = body.status ?? body.event ?? "PAID"
   if (!paymentId) return NextResponse.json({ error: "Missing paymentId" }, { status: 400 })
 
   try {
-    await handleUpiWebhook({
+    const result = await handleUpiWebhook({
       paymentId: String(paymentId),
       status: String(status),
       razorpayPaymentId:
-        typeof body.razorpayPaymentId === "string" ? body.razorpayPaymentId : undefined,
+        typeof body.razorpayPaymentId === "string" ? body.razorpayPaymentId : entity?.id,
+      amountMinor: typeof entity?.amount === "number" ? entity.amount : undefined,
+      eventId: req.headers.get("x-razorpay-event-id") ?? (typeof body.event_id === "string" ? body.event_id : undefined),
     })
-    return NextResponse.json({ ok: true }, { status: 200 })
+    // A rejected reconciliation is returned with 200 on purpose: the provider
+    // would retry a non-2xx forever, and a mismatch needs a human, not a retry.
+    return NextResponse.json(result, { status: 200 })
   } catch (e) {
     console.error("[upi webhook]", e)
     return NextResponse.json({ received: true }, { status: 200 })
