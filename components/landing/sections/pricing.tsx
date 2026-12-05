@@ -101,7 +101,7 @@ export function PricingSection({
             <div
               key={p.name}
               className={cn(
-                "relative flex min-w-0 flex-col rounded-md border p-6",
+                "spotlight relative flex min-w-0 flex-col rounded-md border p-6 transition-transform duration-300 hover:-translate-y-0.5",
                 p.featured
                   ? "border-foreground bg-foreground text-background lg:-translate-y-3"
                   : "border-border/70 bg-card"

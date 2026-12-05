@@ -19,7 +19,6 @@ import {
 import { cn } from "@/lib/utils"
 import { completeTaskAction } from "@/lib/actions/activities"
 import { relativeTime, formatDate } from "@/lib/format"
-import { Badge } from "@/components/ui/badge"
 import { useState } from "react"
 
 export type TimelineActivity = {
@@ -312,22 +311,7 @@ export function Timeline({
                 {isTask && activity.scheduledAt && (
                   <span>· due {formatDate(activity.scheduledAt)}</span>
                 )}
-                <span className="ml-auto">
-                  {activity.socialEvent ? (
-                    <Badge
-                      variant="outline"
-                      className="text-[10px] capitalize"
-                      style={{ borderColor: activity.source === "social" ? "#22c55e" : "inherit", color: activity.source === "social" ? "#22c55e" : "inherit" }}
-                    >
-                      <MessageSquare className="size-3 mr-0.5" />
-                      {activity.socialEvent.provider}
-                    </Badge>
-                  ) : activity.channel ? (
-                    <Badge variant="secondary" className="text-[10px]">
-                      {activity.channel}
-                    </Badge>
-                  ) : null}
-                </span>
+                <span className="ml-auto" />
               </div>
 
               {activity.body && (
@@ -357,20 +341,12 @@ export function Timeline({
                   </button>
                 )}
                 {activity.deal && (
-                  <Link href={`/${workspaceSlug}/deals/${activity.deal.id}`}>
-                    <Badge variant="secondary" className="text-[11px]">
-                      {activity.deal.title}
-                    </Badge>
-                  </Link>
+                  <Link href={`/${workspaceSlug}/deals/${activity.deal.id}`} />
                 )}
                 {activity.contact && (
                   <Link
                     href={`/${workspaceSlug}/contacts/${activity.contact.id}`}
-                  >
-                    <Badge variant="outline" className="text-[11px]">
-                      {activity.contact.firstName} {activity.contact.lastName}
-                    </Badge>
-                  </Link>
+                  />
                 )}
               </div>
             </div>

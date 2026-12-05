@@ -71,6 +71,41 @@ enum StageKind {
   LOST
 }
 
+/** Sale vs rent vs lease: the first filter every buyer or tenant applies. */
+enum ListingTransaction {
+  SALE
+  RENT
+  LEASE
+}
+
+enum ListingStatus {
+  DRAFT
+  ACTIVE
+  UNDER_OFFER
+  SOLD
+  RENTED
+  ARCHIVED
+}
+
+enum PropertyType {
+  APARTMENT
+  INDEPENDENT_HOUSE
+  VILLA
+  BUNGALOW
+  PLOT
+  SHOP
+  OFFICE
+  WAREHOUSE
+  AGRICULTURAL_LAND
+  PG_HOSTEL
+}
+
+enum Furnishing {
+  UNFURNISHED
+  SEMI_FURNISHED
+  FULLY_FURNISHED
+}
+
 model Workspace {
   id        String   @id @default(cuid())
   name      String
@@ -93,12 +128,15 @@ model Workspace {
   usageEvents       UsageEvent[]
   usageCounters     UsageCounter[]
   projects          Project[]
+  constructionUpdates ConstructionUpdate[]
   units             Unit[]
   costSheets        CostSheet[]
   payments          Payment[]
   documentTemplates DocumentTemplate[]
   generatedDocuments GeneratedDocument[]
   webhookEvents WebhookEvent[]
+  auditLogs     AuditLog[]
+  leadTouches   LeadTouch[]
   siteVisits        SiteVisit[]
   brokers   Broker[]
   commissionRules   CommissionRule[]
@@ -110,6 +148,7 @@ model Workspace {
   referralsTo       Referral[] @relation("ReferralTo")
   buyerAccesses     BuyerPortalAccess[]
   leadSourceConfigs LeadSourceConfig[]
+  listings          Listing[]
 
   @@index([slug])
 }
@@ -154,6 +193,7 @@ model Project {
   towers      Tower[]
   units       Unit[]
   plans       PaymentPlan[]
+  constructionUpdates ConstructionUpdate[]
   @@index([workspaceId])
   @@unique([workspaceId, name])
 }
@@ -303,6 +343,77 @@ model WebhookEvent {
   @@index([source, processedAt])
 }
 
+/**
+ * Append-only audit trail for consequential actions (shares, revocations,
+ * commissions, membership changes, inventory status). Append-only by
+ * convention: nothing in the app updates or deletes these rows.
+ */
+model AuditLog {
+  id          String   @id @default(cuid())
+  workspaceId String
+  actorId     String?
+  action      String
+  entity      String
+  entityId    String?
+  meta        Json?
+  createdAt   DateTime @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, createdAt])
+  @@index([workspaceId, entity, entityId])
+}
+
+/**
+ * One recorded source touch for a contact: first enquiry, a repeat enquiry from
+ * another portal, an inbound WhatsApp message that created the contact.
+ * `Contact.leadSource` stays the first-touch label; this table is the history
+ * that makes "who actually brought this buyer" answerable.
+ */
+model LeadTouch {
+  id          String   @id @default(cuid())
+  workspaceId String
+  contactId   String
+  source      String
+  medium      String?
+  campaign    String?
+  meta        Json?
+  occurredAt  DateTime @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  contact   Contact   @relation(fields: [contactId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, contactId, occurredAt])
+  @@index([workspaceId, source])
+}
+
+/**
+ * A dated construction-progress record for a project, with optional evidence.
+ * This is the missing link between a sales promise and project reality: buyers
+ * see published updates, and a stage record can be the trigger that dates a
+ * construction-linked payment milestone.
+ */
+model ConstructionUpdate {
+  id                String   @id @default(cuid())
+  workspaceId       String
+  projectId         String
+  title             String
+  stage             String?
+  pct               Int?
+  description       String?
+  evidenceUrl       String?
+  publishedToBuyers Boolean  @default(false)
+  occurredAt        DateTime @default(now())
+  createdBy         String
+  createdAt         DateTime @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  project   Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, projectId, occurredAt])
+  @@index([workspaceId, publishedToBuyers])
+}
+
 model SocialConnection {
   id                String    @id @default(cuid())
   workspaceId       String
@@ -374,12 +485,15 @@ model User {
   name      String
   passwordHash String?
   avatarUrl String?
+  /// Supabase auth.users id. Null until the account is claimed by Supabase Auth.
+  authUserId String? @unique @db.Uuid
   createdAt DateTime @default(now())
 
   memberships   WorkspaceMember[]
   ownedContacts Contact[]
   ownedDeals    Deal[]
   brokers Broker[]
+  assignedListings Listing[]
 }
 
 model WorkspaceMember {
@@ -443,6 +557,7 @@ model Contact {
   associationLeads AssociationLead[]
   referrals    Referral[]
   buyerAccesses BuyerPortalAccess[]
+  leadTouches  LeadTouch[]
 
   @@index([workspaceId])
   @@index([organizationId])
@@ -520,6 +635,9 @@ model Deal {
   urgency           String   @default("NORMAL")
   costSheetId       String?
   brokerId              String?  @map("cpId")
+  // Broker resale/rental listing this enquiry is about. Separate from
+  // `unitId`, which points into developer project inventory.
+  listingId         String?
 
   contact      Contact?      @relation(fields: [contactId], references: [id], onDelete: SetNull)
   organization Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
@@ -532,6 +650,7 @@ model Deal {
   paymentPlan  PaymentPlan?  @relation(fields: [paymentPlanId], references: [id], onDelete: SetNull)
   costSheet    CostSheet?    @relation("DealCostSheet", fields: [costSheetId], references: [id], onDelete: SetNull)
   broker       Broker? @relation(fields: [brokerId], references: [id], onDelete: SetNull)
+  listing      Listing? @relation(fields: [listingId], references: [id], onDelete: SetNull)
   payments     Payment[]
   costSheetsAsDeal CostSheet[] @relation("CostSheetDeal")
   siteVisits   SiteVisit[]
@@ -543,6 +662,7 @@ model Deal {
   @@index([contactId])
   @@index([ownerId])
   @@index([brokerId])
+  @@index([listingId])
   @@index([workspaceId, wonAt])
   @@index([createdAt])
 }
@@ -809,6 +929,64 @@ model LeadSourceConfig {
 
   @@unique([workspaceId, source])
   @@index([workspaceId])
+}
+
+/**
+ * A property a broker is marketing: resale, rental, lease or a mandate from an
+ * owner. Deliberately not a `Unit` — a unit lives inside a developer's
+ * project/tower/floor tree, while a broker's stock is a flat, fast-changing
+ * list of one-off properties with an owner (seller/landlord) attached.
+ */
+model Listing {
+  id            String             @id @default(cuid())
+  workspaceId   String
+  title         String
+  transaction   ListingTransaction @default(SALE)
+  propertyType  PropertyType       @default(APARTMENT)
+  status        ListingStatus      @default(ACTIVE)
+  bhk           Int?
+  bathrooms     Int?
+  areaSqft      Float?
+  price         Float?
+  // Rent/lease extras. Ignored for SALE.
+  deposit       Float?
+  maintenance   Float?
+  negotiable    Boolean            @default(true)
+  furnishing    Furnishing?
+  floorNo       Int?
+  totalFloors   Int?
+  facing        String?
+  ageYears      Int?
+  locality      String?
+  city          String             @default("Ahmedabad")
+  address       String?
+  description   String?
+  amenities     String[]           @default([])
+  photos        String[]           @default([])
+  videoUrl      String?
+  // Seller / landlord. Private to the workspace — never rendered publicly.
+  ownerName     String?
+  ownerPhone    String?
+  ownerEmail    String?
+  // Brokerage the owner agreed to, as a percentage of price/rent.
+  commissionPct Float?
+  // Shown on the public storefront and accepts enquiries when true.
+  published     Boolean            @default(true)
+  featured      Boolean            @default(false)
+  views         Int                @default(0)
+  assignedToId  String?
+  createdBy     String
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+
+  workspace  Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  assignedTo User?     @relation(fields: [assignedToId], references: [id], onDelete: SetNull)
+  deals      Deal[]
+
+  @@index([workspaceId])
+  @@index([workspaceId, status])
+  @@index([workspaceId, transaction])
+  @@index([assignedToId])
 }
 
 // ============================================================

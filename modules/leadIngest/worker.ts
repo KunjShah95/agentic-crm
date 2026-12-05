@@ -43,6 +43,18 @@ export type ProcessLeadInput = {
    * cadence would be noise. Never schedules on dedupe hits or replays.
    */
   scheduleFollowUps?: boolean
+  /**
+   * Broker listing the enquiry is about (public property page, quick capture).
+   * The caller must have verified it belongs to `workspaceId`; it is written
+   * onto the deal as-is.
+   */
+  listingId?: string
+  /**
+   * Hand the lead straight to this member instead of routing it. Used by
+   * manual capture, where the person typing in a walk-in expects to own it.
+   * Must already be a verified member of the workspace.
+   */
+  ownerId?: string
 }
 
 export type ProcessLeadResult = {
@@ -95,8 +107,8 @@ export async function processLead(input: ProcessLeadInput): Promise<ProcessLeadR
     // Skipped entirely when the workspace turned auto-assign off: the lead
     // lands unowned and a manager hands it out from Contacts.
     const ws = await db.workspace.findUnique({ where: { id: workspaceId }, select: { settingsJson: true } })
-    let assigneeId: string | undefined
-    if (readPipelineSettings(ws?.settingsJson).autoAssign) {
+    let assigneeId: string | undefined = input.ownerId
+    if (!assigneeId && readPipelineSettings(ws?.settingsJson).autoAssign) {
       const members = (await db.workspaceMember.findMany({ where: { workspaceId } })) as RoutableMember[]
       const counter = await db.deal.count({ where: { workspaceId } })
       assigneeId = pickAssignee(members, { strategy, counter, locality: lead.locality }) ?? members[0]?.userId
@@ -164,6 +176,7 @@ export async function processLead(input: ProcessLeadInput): Promise<ProcessLeadR
           stageId: stage.id,
           ownerId: dealOwnerId,
           bookingStage: "INQUIRY",
+          listingId: input.listingId ?? null,
         },
       })
       dealId = deal.id
@@ -181,6 +194,26 @@ export async function processLead(input: ProcessLeadInput): Promise<ProcessLeadR
         channel: "LEAD",
         direction: "IN",
         createdBy: "system",
+      },
+    })
+
+    // 6.0 Source-touch history. Every enquiry is recorded, not just the first:
+    // a repeat enquiry from another portal is exactly the evidence a
+    // channel-partner dispute turns on. `Contact.leadSource` stays first-touch.
+    await db.leadTouch.create({
+      data: {
+        workspaceId,
+        contactId: contact.id,
+        source: lead.source,
+        meta: {
+          externalId: lead.externalId,
+          project: lead.project ?? null,
+          config: lead.config ?? null,
+          locality: lead.locality ?? null,
+          intent: lead.intent ?? null,
+          budgetMin: lead.budgetMin ?? null,
+          budgetMax: lead.budgetMax ?? null,
+        },
       },
     })
 

@@ -3,8 +3,8 @@
 import { useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
-import { RE_STAGES } from "@/modules/booking/stages"
-import { holdUnit, confirmBooking } from "@/modules/booking/actions"
+import { RE_STAGES, nextStage } from "@/modules/booking/stages"
+import { holdUnit, confirmBooking, advanceBookingStage } from "@/modules/booking/actions"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -112,8 +112,23 @@ function BookingWizard({
           toast.success("Unit held (48h)")
         } else {
           const r = await confirmBooking({ workspaceId, dealId: deal.id, unitId, paymentPlanId: planId || undefined })
-          toast.success(`Booked — ${r.milestones} milestones${r.demandDocId ? ", demand letter #1 ready" : ""}`)
+          toast.success(`Booked - ${r.milestones} milestones${r.demandDocId ? ", demand letter #1 ready" : ""}`)
         }
+        setOpen(false)
+        router.refresh()
+      } catch (e) {
+        toast.error((e as Error).message)
+      }
+    })
+  }
+
+  const next = nextStage(deal.bookingStage ?? "INQUIRY")
+
+  function advance(to: string) {
+    start(async () => {
+      try {
+        const r = await advanceBookingStage({ workspaceId, dealId: deal.id, to })
+        toast.success(`Moved to ${r.stage}${r.possessionDocId ? " - possession letter ready" : ""}`)
         setOpen(false)
         router.refresh()
       } catch (e) {
@@ -174,6 +189,11 @@ function BookingWizard({
           <Button disabled={pending} onClick={() => run("book")}>
             Confirm booking
           </Button>
+          {next ? (
+            <Button variant="outline" disabled={pending} onClick={() => advance(next)}>
+              Advance to {next}
+            </Button>
+          ) : null}
         </DialogFooter>
       </DialogContent>
     </Dialog>

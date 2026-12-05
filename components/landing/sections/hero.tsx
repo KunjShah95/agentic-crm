@@ -16,6 +16,7 @@ import {
   TriangleAlert,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { ShaderStage } from "@/components/landing/shader-stage"
 import { GTM_EVENTS, trackEvent } from "@/lib/analytics"
 
 /**
@@ -77,30 +78,35 @@ export function HeroSection({
   const primaryHref = isAuthed && workspaceSlug ? `/${workspaceSlug}/dashboard` : "/signup"
 
   return (
-    <section className="relative isolate overflow-hidden">
-      <div aria-hidden className="field-gradient -z-10" />
+    <>
+    <section className="dark stage relative isolate overflow-hidden">
+      <ShaderStage />
 
       <div className="mx-auto max-w-[1280px] px-6 lg:px-8">
         {/* ── The claim ── */}
-        <div className="mx-auto max-w-[860px] pt-16 text-center lg:pt-24">
+        <div className="mx-auto max-w-[920px] pt-36 text-center lg:pt-44">
           <p
-            className="animate-rise-in text-[11px] font-semibold uppercase tracking-[0.16em] text-brand-solid"
+            className="animate-rise-in glass mx-auto inline-flex items-center gap-2 rounded-full py-1.5 pl-1.5 pr-3.5 text-[12px] font-medium text-foreground/85"
             style={{ animationDelay: "0ms" }}
           >
+            <span className="relative flex size-5 items-center justify-center rounded-full bg-brand/20">
+              <span className="size-1.5 rounded-full bg-brand shadow-[0_0_8px_oklch(0.68_0.16_68)]" />
+            </span>
             CRM for real-estate builders<span className="hidden sm:inline"> · Made in Ahmedabad</span>
           </p>
 
           <h1
-            className="animate-rise-in mt-5 font-display text-[42px] font-semibold leading-[1.02] tracking-[-0.035em] text-balance sm:text-[56px] lg:text-[68px]"
+            className="animate-rise-in mt-7 font-display text-[44px] font-semibold leading-[0.98] tracking-[-0.04em] text-balance sm:text-[64px] lg:text-[84px]"
             style={{ animationDelay: "70ms" }}
           >
-            From first enquiry
+            <span className="text-stage-gradient">From first enquiry</span>
             <br className="hidden sm:block" />{" "}
-            <span className="text-muted-foreground">to possession, on one screen.</span>
+            <span className="italic text-foreground/55">to possession,</span>{" "}
+            <span className="text-stage-gradient">on one screen.</span>
           </h1>
 
           <p
-            className="animate-rise-in mx-auto mt-6 max-w-[58ch] text-[17px] leading-8 text-balance text-muted-foreground"
+            className="animate-rise-in mx-auto mt-7 max-w-[56ch] text-[17px] leading-8 text-balance text-foreground/70 sm:text-[18px]"
             style={{ animationDelay: "140ms" }}
           >
             Leads, WhatsApp, site visits, unit holds, cost sheets and CLP
@@ -109,13 +115,13 @@ export function HeroSection({
           </p>
 
           <div
-            className="animate-rise-in mt-9 flex flex-wrap items-center justify-center gap-3"
+            className="animate-rise-in mt-10 flex flex-wrap items-center justify-center gap-3"
             style={{ animationDelay: "210ms" }}
           >
             <Button
               variant="brand"
               size="lg"
-              className="h-12 gap-2 px-6 text-[15px]"
+              className="group h-12 gap-2 rounded-md px-6 text-[15px] shadow-[inset_0_1px_0_oklch(1_0_0/0.3),0_10px_30px_-10px_oklch(0.68_0.16_68/0.8)] transition-[transform,box-shadow] duration-200 hover:-translate-y-px active:scale-[0.98]"
               render={
                 <Link
                   href={primaryHref}
@@ -126,12 +132,12 @@ export function HeroSection({
               }
             >
               {isAuthed ? "Open your workspace" : "Start your 14-day trial"}
-              <ArrowRight className="size-4" aria-hidden />
+              <ArrowRight className="size-4 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden />
             </Button>
             <Button
-              variant="outline"
+              variant="ghost"
               size="lg"
-              className="h-12 gap-2 bg-card px-6 text-[15px]"
+              className="glass h-12 gap-2 rounded-md px-6 text-[15px] text-foreground hover:bg-white/10 active:scale-[0.98]"
               render={<Link href="/demo" />}
             >
               Book a 20-minute demo
@@ -140,7 +146,7 @@ export function HeroSection({
 
           {!isAuthed ? (
             <p
-              className="animate-rise-in mt-4 text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground"
+              className="animate-rise-in mt-5 text-[12px] text-foreground/50"
               style={{ animationDelay: "280ms" }}
             >
               No card · Real workspace, not a demo · Export anytime
@@ -150,17 +156,23 @@ export function HeroSection({
 
         {/* ── Proof: shipped capabilities, in place of logos we do not have ── */}
         <ul
-          className="animate-rise-in mx-auto mt-10 flex max-w-[920px] flex-wrap items-center justify-center gap-x-7 gap-y-3"
+          className="animate-rise-in mx-auto mt-12 flex max-w-[960px] flex-wrap items-center justify-center gap-2.5 pb-[220px] sm:pb-[280px] lg:pb-[340px]"
           style={{ animationDelay: "320ms" }}
         >
           {PROOF.map(({ icon: Icon, label }) => (
-            <li key={label} className="flex items-center gap-2 text-[13px] text-muted-foreground">
-              <Icon className="size-4 shrink-0 text-brand" aria-hidden />
+            <li
+              key={label}
+              className="glass flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[13px] text-foreground/80"
+            >
+              <Icon className="size-3.5 shrink-0 text-brand" aria-hidden />
               {label}
             </li>
           ))}
         </ul>
+      </div>
+    </section>
 
+    <div className="relative z-10 mx-auto -mt-[180px] max-w-[1280px] px-4 sm:-mt-[240px] sm:px-6 lg:-mt-[300px] lg:px-8">
         {/* ── The stage ── */}
         <p className="sr-only">
           Product preview: a ranked list of who to call next, a tower inventory
@@ -169,12 +181,24 @@ export function HeroSection({
         </p>
         <div
           aria-hidden
-          className="animate-rise-in relative mt-14 pb-16 lg:mt-16 lg:pb-24"
+          className="dark animate-rise-in app-window relative overflow-hidden text-foreground"
           style={{ animationDelay: "380ms" }}
         >
-          <div className="grid items-start gap-4 md:grid-cols-[1fr_1.1fr] lg:grid-cols-[1.05fr_1fr_0.95fr]">
+          {/* Window chrome */}
+          <div className="flex items-center gap-3 border-b border-white/[0.07] px-4 py-3">
+            <div className="flex gap-1.5">
+              <span className="size-2.5 rounded-full bg-white/15" />
+              <span className="size-2.5 rounded-full bg-white/15" />
+              <span className="size-2.5 rounded-full bg-white/15" />
+            </div>
+            <div className="mx-auto flex h-6 w-full max-w-[320px] items-center justify-center rounded-md bg-white/[0.05] text-[11px] text-foreground/45">
+              app.estate360.in/shanti-heights/today
+            </div>
+            <span className="w-[42px]" />
+          </div>
+          <div className="grid items-start gap-4 p-4 sm:p-5 md:grid-cols-[1fr_1.1fr] lg:grid-cols-[1.05fr_1fr_0.95fr] lg:p-6">
             {/* 1 · Who to call — the signature panel */}
-            <div className="beam-border rounded-md border border-border/70 bg-card p-5 lg:mt-10">
+            <div className="beam-border rounded-md border border-white/[0.07] bg-white/[0.03] p-5">
               <div className="flex items-baseline justify-between gap-4">
                 <p className="label-caps">Next best action</p>
                 <p className="text-[11px] tabular-nums text-muted-foreground">9:02 AM</p>
@@ -219,7 +243,7 @@ export function HeroSection({
             </div>
 
             {/* 2 · The tower — what a builder actually sells */}
-            <div className="rounded-md border border-border/70 bg-card p-5">
+            <div className="rounded-md border border-white/[0.07] bg-white/[0.03] p-5">
               <div className="flex items-baseline justify-between gap-4">
                 <div>
                   <p className="text-[14px] font-semibold tracking-[-0.01em]">Shanti Heights · Tower A</p>
@@ -274,7 +298,7 @@ export function HeroSection({
             </div>
 
             {/* 3 · The conversation — the buyer's language, the real number */}
-            <div className="hidden rounded-md border border-border/70 bg-card p-5 md:col-span-2 md:block lg:col-span-1 lg:mt-16">
+            <div className="hidden rounded-md border border-white/[0.07] bg-white/[0.03] p-5 md:col-span-2 md:block lg:col-span-1">
               <div className="flex items-center gap-3 border-b border-hairline pb-3">
                 <span className="flex size-8 items-center justify-center rounded-full bg-muted text-[12px] font-semibold">
                   RS
@@ -311,7 +335,9 @@ export function HeroSection({
             </div>
           </div>
         </div>
+        <div aria-hidden className="pointer-events-none absolute inset-x-10 -bottom-6 -z-10 h-24 rounded-full bg-brand/10 blur-3xl" />
       </div>
-    </section>
+      <div className="h-20 lg:h-28" />
+    </>
   )
 }

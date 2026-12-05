@@ -6,7 +6,6 @@ import { t, type Locale } from "@/lib/i18n"
 import { SITE_URL } from "@/components/landing/site-config"
 import { JsonLd } from "@/components/seo/json-ld"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Button } from "@/components/ui/button"
@@ -110,7 +109,7 @@ export default async function PublicSitePage({
         {units.map((u) => (
           <Card key={u.id}>
             <CardHeader className="pb-2">
-              <CardTitle className="text-base">{u.unitNo} <Badge variant="secondary" className="ml-1">{u.config}</Badge></CardTitle>
+              <CardTitle className="text-base">{u.unitNo}</CardTitle>
               <div className="text-xs text-muted-foreground">{u.carpetArea ? `${u.carpetArea} sq ft` : ""} · {u.status}</div>
             </CardHeader>
             <CardContent><div className="font-mono text-sm">{u.price ? `₹${u.price.toLocaleString("en-IN")}` : "Price on request"}</div></CardContent>

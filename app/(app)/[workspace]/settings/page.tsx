@@ -5,7 +5,6 @@ import { auth } from "@/lib/auth"
 import { db } from "@/lib/db"
 import { ExtendedSettingsTabs } from "@/components/settings/extended-settings-tabs"
 import { PageHeader } from "@/components/shell/page-header"
-import { Badge } from "@/components/ui/badge"
 import { whatsappEnabled } from "@/modules/whatsapp/config"
 import { hasMinRole } from "@/lib/permissions"
 import { readPipelineSettings } from "@/modules/workspace/pipeline-settings"
@@ -52,7 +51,6 @@ export default async function WorkspaceSettingsPage({
       <PageHeader
         title="Workspace Settings"
         description={<>Manage preferences, integrations, pipeline parameters, and security for {workspace.name.replace(/\.*$/, "")}.</>}
-        badge={<Badge className="bg-brand-solid text-brand-foreground">{planLabel}</Badge>}
       />
 
       {/* Picked, not spread: the full row carries `settingsJson`, which holds

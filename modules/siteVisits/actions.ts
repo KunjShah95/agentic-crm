@@ -26,6 +26,7 @@ export async function scheduleVisit(input: { workspaceId: string; data: unknown 
       dealId: p.dealId || null,
       scheduledAt: p.scheduledAt,
       notes: p.notes || null,
+      gps: p.siteLat != null && p.siteLng != null ? { site: { lat: p.siteLat, lng: p.siteLng } } : undefined,
     },
   })
 }

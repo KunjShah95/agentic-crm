@@ -87,12 +87,25 @@ export const siteVisitSchema = z.object({
   dealId: z.string().optional().or(z.literal("")),
   scheduledAt: z.coerce.date(),
   notes: z.string().trim().max(1000).optional().or(z.literal("")),
+  /* Site coordinates, so check-in can actually be geofenced. Without them the
+     check-in comparison has no reference point and every visit verifies. */
+  siteLat: z.coerce.number().min(-90).max(90).optional(),
+  siteLng: z.coerce.number().min(-180).max(180).optional(),
 })
 export const checkInSchema = z.object({
   siteVisitId: z.string().min(1),
   lat: z.coerce.number().min(-90).max(90),
   lng: z.coerce.number().min(-180).max(180),
   outcome: z.string().trim().max(80).optional().or(z.literal("")),
+})
+export const constructionUpdateSchema = z.object({
+  projectId: z.string().min(1),
+  title: z.string().trim().min(1).max(200),
+  stage: z.string().trim().max(40).optional().or(z.literal("")),
+  pct: z.coerce.number().int().min(0).max(100).optional(),
+  description: z.string().trim().max(2000).optional().or(z.literal("")),
+  evidenceUrl: z.string().trim().url().max(500).optional().or(z.literal("")),
+  publishToBuyers: z.boolean().default(false),
 })
 export const brokerSchema = z.object({
   name: z.string().trim().min(1).max(160),

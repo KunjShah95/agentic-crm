@@ -13,14 +13,12 @@ import { cn } from "@/lib/utils"
 export function PageHeader({
   title,
   description,
-  badge,
   actions,
   stats,
   className,
 }: {
   title: React.ReactNode
   description?: React.ReactNode
-  badge?: React.ReactNode
   actions?: React.ReactNode
   stats?: React.ReactNode
   className?: string
@@ -46,7 +44,6 @@ export function PageHeader({
               <h1 className="text-balance font-display text-[30px] font-medium leading-[1.1] tracking-[-0.025em]">
                 {title}
               </h1>
-              {badge ? <span className="inline-flex">{badge}</span> : null}
             </div>
             {description ? (
               <p className="max-w-[68ch] text-balance text-[13px] leading-relaxed text-muted-foreground">

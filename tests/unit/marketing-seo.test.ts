@@ -114,6 +114,31 @@ describe("canonical origin (resolveBaseUrl)", () => {
     expect(fallback).not.toMatch(/vercel\.app|vercel\.com/)
   })
 
+  it("uses Vercel's production host when the env var is unset", () => {
+    // The deployed failure this prevents: canonicals, sitemap entries and
+    // llms.txt links shipped addressed to localhost because the env var was
+    // never set on the project. The platform supplies the origin itself, so
+    // a missing env var degrades to the real deployment, not to a laptop.
+    expect(resolveBaseUrl({ VERCEL_PROJECT_PRODUCTION_URL: "crm.example.com" })).toBe(
+      "https://crm.example.com"
+    )
+    expect(resolveBaseUrl({ VERCEL_URL: "crm-git-branch-team.vercel.app" })).toBe(
+      "https://crm-git-branch-team.vercel.app"
+    )
+  })
+
+  it("keeps NEXT_PUBLIC_SITE_URL ahead of the platform hosts", () => {
+    // A custom domain is a deliberate takeover: it must outrank the
+    // `*.vercel.app` host Vercel supplies, or attaching a domain changes
+    // nothing in the markup.
+    expect(
+      resolveBaseUrl({
+        NEXT_PUBLIC_SITE_URL: "https://crm.example.com",
+        VERCEL_PROJECT_PRODUCTION_URL: "agentic-crm.vercel.app",
+      })
+    ).toBe("https://crm.example.com")
+  })
+
   it("warns when unset in production", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
     try {

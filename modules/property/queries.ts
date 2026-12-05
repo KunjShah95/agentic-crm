@@ -32,3 +32,26 @@ export async function listUnits(
     include: { floor: true, project: true },
   })
 }
+
+/** Staff view: every construction update for a project, newest first. */
+export async function listConstructionUpdates(workspaceId: string, projectId: string, take = 50) {
+  return db.constructionUpdate.findMany({
+    where: { workspaceId, projectId },
+    orderBy: { occurredAt: "desc" },
+    take,
+  })
+}
+
+/**
+ * Buyer view: only updates explicitly published, and only for the projects the
+ * buyer actually owns a unit in. Empty project list returns nothing rather than
+ * every published update in the workspace.
+ */
+export async function listBuyerVisibleUpdates(workspaceId: string, projectIds: string[], take = 20) {
+  if (!projectIds.length) return []
+  return db.constructionUpdate.findMany({
+    where: { workspaceId, projectId: { in: projectIds }, publishedToBuyers: true },
+    orderBy: { occurredAt: "desc" },
+    take,
+  })
+}

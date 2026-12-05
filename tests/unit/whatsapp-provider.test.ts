@@ -204,13 +204,14 @@ describe("phone normalisation", () => {
   })
 })
 
-describe("provider registry is WhatsApp-only", () => {
-  it("resolves whatsapp and refuses the removed providers", async () => {
+describe("provider registry", () => {
+  it("resolves whatsapp and unipile and refuses the removed providers", async () => {
     const { getProvider, isSupportedProvider } = await import("@/modules/social/provider")
     expect(getProvider("wa").name).toBe("whatsapp")
+    expect(getProvider("unipile").name).toBe("unipile")
     expect(isSupportedProvider("x")).toBe(false)
     expect(isSupportedProvider("linkedin")).toBe(false)
-    expect(() => getProvider("unipile")).toThrow(/only "whatsapp"/)
+    expect(() => getProvider("linkedin")).toThrow(/Unsupported messaging provider/)
   })
 })
 

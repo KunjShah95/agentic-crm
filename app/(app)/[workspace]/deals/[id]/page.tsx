@@ -15,13 +15,10 @@ import { brokerContactScope, resolveViewerScope } from "@/lib/permissions"
 import { formatDate, formatMoney } from "@/lib/format"
 import { getDealDetail } from "@/modules/deals/queries"
 import { listWorkspaceMembers } from "@/modules/contacts/queries"
-import { dealCompleteness } from "@/lib/completeness"
 import { ActivityComposer } from "@/components/activities/activity-composer"
 import { Timeline } from "@/components/activities/timeline"
 import { DealFormDialog } from "@/components/deals/deal-form-dialog"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { CompletenessBadge } from "@/components/ui/completeness-badge"
 import { NextBestActionsCard } from "@/components/ai/next-best-actions-card"
 import {
   Card,
@@ -72,7 +69,6 @@ export default async function DealDetailPage({
 
   const users = new Map(members.map((m) => [m.user.id, { name: m.user.name }]))
   const owner = users.get(deal.ownerId)
-  const completeness = dealCompleteness(deal)
 
   return (
     <div className="flex flex-col gap-5">
@@ -90,15 +86,6 @@ export default async function DealDetailPage({
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-2xl font-semibold tracking-tight">{deal.title}</h1>
-            <Badge
-              variant="outline"
-              style={{
-                borderColor: deal.stage.color,
-                color: deal.stage.color,
-              }}
-            >
-              {deal.stage.name}
-            </Badge>
           </div>
           <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
             {deal.organization && (
@@ -147,12 +134,6 @@ export default async function DealDetailPage({
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
         <div className="flex flex-col gap-5">
           <Card>
-            <CardContent className="pt-6">
-              <CompletenessBadge data={completeness} />
-            </CardContent>
-          </Card>
-
-          <Card>
             <CardHeader>
               <CardTitle className="text-base">Deal summary</CardTitle>
             </CardHeader>
@@ -197,15 +178,6 @@ export default async function DealDetailPage({
                 {deal.tags.length === 0 && (
                   <p className="text-sm text-muted-foreground">No tags yet.</p>
                 )}
-                {deal.tags.map(({ tag }) => (
-                  <Badge
-                    key={tag.id}
-                    variant="outline"
-                    style={{ borderColor: tag.color, color: tag.color }}
-                  >
-                    {tag.name}
-                  </Badge>
-                ))}
               </div>
             </CardContent>
           </Card>

@@ -2,6 +2,7 @@ import {
   BarChart3,
   Building2,
   CalendarCheck,
+  CalendarDays,
   CheckSquare,
   FileText,
   Handshake,
@@ -9,6 +10,7 @@ import {
   KeyRound,
   LayoutDashboard,
   Library,
+  ListTodo,
   MessagesSquare,
   Settings,
   Share2,
@@ -43,7 +45,13 @@ export type NavGroup = {
  */
 export const NAV_GROUPS: NavGroup[] = [
   {
-    items: [{ href: "dashboard", label: "Dashboard", icon: LayoutDashboard }],
+    items: [
+      { href: "dashboard", label: "Dashboard", icon: LayoutDashboard },
+      // The two pages a broker opens before anything else: a plain "who do I
+      // call today" list and a calendar that reads the same events.
+      { href: "today", label: "Today", icon: ListTodo, hint: "Who to call" },
+      { href: "calendar", label: "Calendar", icon: CalendarDays, hint: "Day / week / month / year" },
+    ],
   },
   {
     label: "Pipeline",

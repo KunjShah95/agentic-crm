@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import { BadgeCheck, Copy, Plug, RefreshCw, Unlink, TriangleAlert, Wifi } from "lucide-react"
 
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import {
@@ -49,7 +48,6 @@ export function WhatsAppPanel({
   const [, startRefresh] = useTransition()
 
   const status = connection?.status ?? "disconnected"
-  const active = status === "active"
 
   async function run(label: string, fn: () => Promise<{ ok: boolean; message?: string }>) {
     setBusy(label)
@@ -119,9 +117,6 @@ export function WhatsAppPanel({
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
             Connection
-            <Badge variant={active ? "secondary" : status === "needs_reauth" ? "destructive" : "outline"}>
-              {active ? "connected" : status.replace("_", " ")}
-            </Badge>
           </CardTitle>
           <CardDescription>
             {connection

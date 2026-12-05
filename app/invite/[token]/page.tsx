@@ -11,7 +11,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
 import { formatDate } from "@/lib/format"
 
 export const metadata: Metadata = { title: "Invite", robots: { index: false, follow: false } }
@@ -50,7 +49,6 @@ export default async function InvitePage({
       <Card className="w-full max-w-sm">
         <CardHeader>
           <div className="mb-1 flex items-center gap-2">
-            <Badge variant="secondary">{invite.role}</Badge>
           </div>
           <CardTitle>You&apos;re invited to {invite.workspace.name}</CardTitle>
           <CardDescription>

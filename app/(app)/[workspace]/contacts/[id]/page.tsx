@@ -14,18 +14,16 @@ import { auth } from "@/lib/auth"
 import { resolveViewerScope } from "@/lib/permissions"
 import { db } from "@/lib/db"
 import { formatDate, fullName } from "@/lib/format"
-import { getContactDetail, listWorkspaceMembers } from "@/modules/contacts/queries"
+import { getContactDetail, getLeadSourceHistory, listWorkspaceMembers } from "@/modules/contacts/queries"
 import { formatMoney } from "@/lib/format"
-import { contactCompleteness } from "@/lib/completeness"
 import { ContactDetailActions } from "@/components/contacts/contact-detail-actions"
 import { ActivityComposer } from "@/components/activities/activity-composer"
 import { Timeline } from "@/components/activities/timeline"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { CompletenessBadge } from "@/components/ui/completeness-badge"
 import { WhatsAppContactCard } from "@/components/contacts/whatsapp-contact-card"
 import { NextBestActionsCard } from "@/components/ai/next-best-actions-card"
+import { KycPanel } from "@/components/contacts/kyc-panel"
 import { whatsappEnabled } from "@/modules/whatsapp/config"
 import {
   Card,
@@ -63,6 +61,8 @@ export default async function ContactDetailPage({
   const contact = await getContactDetail(scope, id)
   if (!contact) notFound()
 
+  const sourceHistory = await getLeadSourceHistory(scope, id)
+
   const [members, tags, orgs, whatsAppConnection] = await Promise.all([
     listWorkspaceMembers(workspace.id),
     db.tag.findMany({
@@ -85,7 +85,6 @@ export default async function ContactDetailPage({
   const users = new Map(members.map((m) => [m.user.id, { name: m.user.name }]))
   const name = fullName(contact.firstName, contact.lastName)
   const totalValue = contact.deals.reduce((sum, d) => sum + (d.value ?? 0), 0)
-  const completeness = contactCompleteness(contact)
 
   return (
     <div className="flex flex-col gap-5">
@@ -200,13 +199,28 @@ export default async function ContactDetailPage({
             </CardContent>
           </Card>
 
+          <NextBestActionsCard workspaceId={workspace.id} contactId={contact.id} />
+
+          <KycPanel workspaceId={workspace.id} contactId={contact.id} kyc={(contact.kycJson as Record<string, unknown> | null) ?? null} />
+
           <Card>
-            <CardContent className="pt-6">
-              <CompletenessBadge data={completeness} />
+            <CardHeader>
+              <CardTitle className="text-base">Source history</CardTitle>
+              <CardDescription>Every recorded touch for this contact</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              {!sourceHistory || sourceHistory.touches.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No source touches recorded yet.</p>
+              ) : (
+                sourceHistory.touches.map((touch) => (
+                  <div key={touch.id} className="flex items-center justify-between rounded-md border px-3 py-1.5 text-sm">
+                    <span>{touch.source}</span>
+                    <span className="text-xs text-muted-foreground tabular-nums">{formatDate(touch.occurredAt)}</span>
+                  </div>
+                ))
+              )}
             </CardContent>
           </Card>
-
-          <NextBestActionsCard workspaceId={workspace.id} contactId={contact.id} />
 
           <Card>
             <CardHeader>
@@ -218,15 +232,6 @@ export default async function ContactDetailPage({
                 {contact.tags.length === 0 && (
                   <p className="text-sm text-muted-foreground">No tags yet.</p>
                 )}
-                {contact.tags.map(({ tag }) => (
-                  <Badge
-                    key={tag.id}
-                    variant="outline"
-                    style={{ borderColor: tag.color, color: tag.color }}
-                  >
-                    {tag.name}
-                  </Badge>
-                ))}
               </div>
             </CardContent>
           </Card>
@@ -292,14 +297,7 @@ export default async function ContactDetailPage({
                             {deal.title}
                           </Link>
                         </TableCell>
-                        <TableCell>
-                          <Badge
-                            variant="outline"
-                            style={{ borderColor: deal.stage.color, color: deal.stage.color }}
-                          >
-                            {deal.stage.name}
-                          </Badge>
-                        </TableCell>
+                        <TableCell></TableCell>
                         <TableCell className="text-right">
                           {formatMoney(deal.value, deal.currency)}
                         </TableCell>
