@@ -10,7 +10,6 @@ import {
 import type { Result } from "@/lib/actions"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Badge } from "@/components/ui/badge"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Spinner } from "@/components/ui/spinner"
 import {
@@ -18,7 +17,6 @@ import {
   ThumbsDown,
   ThumbsUp,
   TriangleAlert,
-  FileQuestion,
 } from "lucide-react"
 
 /**
@@ -38,24 +36,6 @@ const EXAMPLES = [
   "How long do we hold a unit on hold?",
 ]
 
-function ConfidenceBadge({ answer }: { answer: KnowledgeAnswer }) {
-  if (answer.refused) {
-    return (
-      <Badge variant="outline" className="gap-1">
-        <FileQuestion className="size-3" /> Not confident enough to answer
-      </Badge>
-    )
-  }
-  if (answer.warning) {
-    return (
-      <Badge variant="destructive" className="gap-1">
-        <TriangleAlert className="size-3" /> Unverified claims
-      </Badge>
-    )
-  }
-  return <Badge variant="secondary">Grounded in {answer.citations.length} sources</Badge>
-}
-
 function Citations({ answer }: { answer: KnowledgeAnswer }) {
   if (answer.citations.length === 0) return null
 
@@ -72,11 +52,6 @@ function Citations({ answer }: { answer: KnowledgeAnswer }) {
           >
             <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
               <span className="font-medium">{c.title}</span>
-              {c.department ? (
-                <Badge variant="outline" className="text-[11px]">
-                  {c.department}
-                </Badge>
-              ) : null}
               {/* The per-citation score, not the top-line one. A high average over
                   three sources and one weak source are different answers, and only
                   the per-citation number tells you which. */}
@@ -194,18 +169,12 @@ export function AskPanel({ slug, query }: { slug: string; query: string }) {
       {answer ? (
         <div className="space-y-4 rounded-md border p-4">
           <div className="flex flex-wrap items-center gap-2">
-            <ConfidenceBadge answer={answer} />
             <span className="text-xs text-muted-foreground tabular-nums">
               {Math.round(answer.confidence.topConfidence * 100)}% confident
               {answer.faithfulness
                 ? ` · ${Math.round(answer.faithfulness * 100)}% faithful`
                 : ""}
             </span>
-            {answer.cached ? (
-              <Badge variant="ghost" className="text-[11px]">
-                {answer.cacheType === "semantic" ? "Similar question" : "Cached"}
-              </Badge>
-            ) : null}
           </div>
 
           <div className="whitespace-pre-wrap text-sm leading-relaxed">{answer.answer}</div>

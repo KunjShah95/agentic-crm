@@ -19,7 +19,8 @@
  *      applied.
  *   2. A column in the database with no field in the schema → migration applied
  *      without the schema being updated (or a dropped field still indexed).
- *   3. A migration directory with no row in _prisma_migrations → never applied.
+ *   3. No Supabase SQL migrations in supabase/migrations/ → nothing to apply.
+ *      (Supabase-CLI migrations have no `_prisma_migrations` ledger.)
  *
  * Usage: npm run db:verify-sync   (needs a reachable DATABASE_URL)
  */
@@ -29,7 +30,8 @@ import fs from "node:fs"
 import { Client } from "pg"
 
 const SCHEMA = "prisma/schema.prisma"
-const MIGRATIONS = "prisma/migrations"
+// Migrations are Supabase-CLI SQL files, not Prisma migration directories.
+const MIGRATIONS = "supabase/migrations"
 
 type Column = { field: string; column: string }
 type Model = { name: string; table: string; fields: Column[]; relations: string[] }
@@ -112,6 +114,9 @@ async function main() {
   const warnings: string[] = []
 
   const client = new Client({ connectionString: process.env.DATABASE_URL })
+  // pg emits connection errors on the Client; without a listener an abrupt
+  // Supabase pooler disconnect crashes the process with an unhandled 'error'.
+  client.on("error", (err) => console.error("[pg]", err.message))
   await client.connect()
 
   const models = parseSchema(SCHEMA)
@@ -149,23 +154,14 @@ async function main() {
     }
   }
 
-  // Migrations that were never recorded as applied.
-  const dirs = fs
-    .readdirSync(MIGRATIONS, { withFileTypes: true })
-    .filter((d) => d.isDirectory())
-    .map((d) => d.name)
+  // Supabase migrations are plain SQL files applied with `supabase db push`
+  // (or via SQL editor), so there is no `_prisma_migrations` ledger to compare.
+  // Verify the files exist instead; column-level checks above are the real gate.
+  const migrations = fs
+    .readdirSync(MIGRATIONS)
+    .filter((f) => f.endsWith(".sql"))
     .sort()
-  if (dirs.length) {
-    const applied = await client.query<{ migration_name: string }>(
-      `SELECT migration_name FROM "_prisma_migrations" WHERE finished_at IS NOT NULL`
-    )
-    const appliedSet = new Set(applied.rows.map((r) => r.migration_name))
-    for (const dir of dirs) {
-      if (!appliedSet.has(dir)) {
-        problems.push(`migration ${dir} has never been applied`)
-      }
-    }
-  }
+  if (migrations.length === 0) problems.push("no Supabase SQL migrations found in supabase/migrations/")
 
   await client.end()
 
@@ -177,13 +173,13 @@ async function main() {
   if (problems.length) {
     console.error(`\nschema/generated client/database are out of sync — ${problems.length} problem(s):\n`)
     for (const p of problems) console.error(`  ✗ ${p}`)
-    console.error(`\nFix: npm run db:generate && npm run db:migrate\n`)
+    console.error(`\nFix: npm run db:generate && npx prisma db push (or apply supabase/migrations/*.sql)\n`)
     process.exitCode = 1
     return
   }
 
   console.log(
-    `\nschema, generated client and database agree (${models.length} models, ${dirs.length} migrations applied)\n`
+    `\nschema, generated client and database agree (${models.length} models, ${migrations.length} Supabase SQL migrations)\n`
   )
 }
 

@@ -5,7 +5,7 @@ import { requireWorkspaceMember } from "@/lib/permissions"
 import { auth } from "@/lib/auth"
 import { revalidatePath } from "next/cache"
 import { canTransition, isBookingStage } from "./stages"
-import { materializeCLP } from "@/modules/payments/actions"
+import { materializeCLP, applyMilestoneTrigger } from "@/modules/payments/materialize"
 import { buildDocContext, renderDocument } from "@/modules/documents/render"
 import { readPipelineSettings } from "@/modules/workspace/pipeline-settings"
 
@@ -28,7 +28,15 @@ async function advanceStage(workspaceId: string, dealId: string, to: string) {
   return deal
 }
 
-/** Place a soft hold on a unit and move the deal to HOLD. */
+/**
+ * Place a soft hold on a unit and move the deal to HOLD.
+ *
+ * The unit claim is a single conditional `updateMany` inside a transaction, so
+ * two salespeople holding the same unit concurrently cannot both succeed: only
+ * the transaction that observes it AVAILABLE (or with an expired hold) gets
+ * `count === 1`. A read-then-write would leave a window between the check and
+ * the update where both callers see AVAILABLE.
+ */
 export async function holdUnit(input: { workspaceId: string; dealId: string; unitId: string; hours?: number }) {
   const userId = await authed(input.workspaceId)
   await advanceStage(input.workspaceId, input.dealId, "HOLD")
@@ -40,39 +48,37 @@ export async function holdUnit(input: { workspaceId: string; dealId: string; uni
         ?.settingsJson
     ).holdDays * 24
   const holdUntil = new Date(Date.now() + hours * 3600_000)
+  const now = new Date()
 
-  /* The unit must be proven to belong to this workspace before it is touched.
-     `authed` proves the *caller* is a member of the workspace and `advanceStage`
-     proves the *deal* is in it, but neither says anything about `input.unitId`,
-     which arrives straight from the client. The update below was keyed on the
-     bare id, so any member of any workspace could flip any unit in the database
-     to HOLD — cross-tenant inventory sabotage, denying a competitor's stock.
+  await db.$transaction(async (tx) => {
+    const claimed = await tx.unit.updateMany({
+      where: {
+        id: input.unitId,
+        workspaceId: input.workspaceId,
+        OR: [{ status: "AVAILABLE" }, { status: "HOLD", holdUntil: { lt: now } }],
+      },
+      data: { status: "HOLD", holdUntil },
+    })
+    if (claimed.count !== 1) {
+      throw new Error("This unit is no longer available to hold.")
+    }
+    await tx.deal.update({
+      where: { id: input.dealId, workspaceId: input.workspaceId },
+      data: { unitId: input.unitId, bookingStage: "HOLD" },
+    })
+    await tx.activity.create({
+      data: {
+        workspaceId: input.workspaceId,
+        type: "NOTE",
+        dealId: input.dealId,
+        body: `Unit held until ${holdUntil.toISOString()}`,
+        source: "system",
+        channel: "SITE_VISIT",
+        createdBy: userId,
+      },
+    })
+  })
 
-     It also planted that foreign `unitId` on the deal, and `confirmBooking`
-     then reads `deal.unit` and marks it BOOKED, so the hole reached past the
-     hold. Validating here closes the chain at its source. */
-  const unit = await db.unit.findFirst({
-    where: { id: input.unitId, workspaceId: input.workspaceId },
-    select: { id: true },
-  })
-  if (!unit) throw new Error("Unit not found in this workspace")
-
-  await db.unit.update({ where: { id: unit.id }, data: { status: "HOLD", holdUntil } })
-  await db.deal.update({
-    where: { id: input.dealId, workspaceId: input.workspaceId },
-    data: { unitId: unit.id, bookingStage: "HOLD" },
-  })
-  await db.activity.create({
-    data: {
-      workspaceId: input.workspaceId,
-      type: "NOTE",
-      dealId: input.dealId,
-      body: `Unit held until ${holdUntil.toISOString()}`,
-      source: "system",
-      channel: "SITE_VISIT",
-      createdBy: userId,
-    },
-  })
   revalidatePath(`/${input.workspaceId}/bookings`)
   return { holdUntil }
 }
@@ -90,6 +96,9 @@ export async function recordKyc(input: { workspaceId: string; contactId: string;
  * Confirm a booking — the M3 acceptance chain:
  * unit → BOOKED, deal → BOOKING, CLP milestones materialized as Payment rows,
  * demand letter #1 generated from the DEMAND_LETTER template. Workspace-scoped.
+ *
+ * Everything that changes state runs in one transaction, and the unit claim is
+ * conditional: a unit that another deal booked first cannot be booked twice.
  */
 export async function confirmBooking(input: {
   workspaceId: string
@@ -109,54 +118,160 @@ export async function confirmBooking(input: {
   const unit = deal.unit ?? (await db.unit.findFirst({ where: { id: input.unitId, workspaceId: input.workspaceId }, include: { project: true } }))
   if (!unit) throw new Error("Unit not found")
   const total = deal.costSheet?.total ?? unit.price ?? deal.value ?? 0
+  const paymentPlanId = input.paymentPlanId ?? deal.paymentPlanId ?? undefined
 
-  // 1. Unit → BOOKED
-  await db.unit.update({ where: { id: unit.id }, data: { status: "BOOKED", holdUntil: null } })
-
-  // 2. Deal → BOOKING (+ link unit/plan)
-  await db.deal.update({
-    where: { id: deal.id },
-    data: { bookingStage: "BOOKING", unitId: unit.id, paymentPlanId: input.paymentPlanId ?? deal.paymentPlanId ?? null },
-  })
-
-  // 3. CLP → Payment rows
-  const clp = await materializeCLP({ workspaceId: input.workspaceId, dealId: deal.id, total, paymentPlanId: input.paymentPlanId ?? deal.paymentPlanId ?? undefined })
-
-  // 4. Demand letter #1 from the workspace DEMAND_LETTER template (if any)
-  let demandDocId: string | undefined
-  const template = await db.documentTemplate.findFirst({ where: { workspaceId: input.workspaceId, kind: "DEMAND_LETTER" } })
-  if (template) {
-    const workspace = await db.workspace.findUnique({ where: { id: input.workspaceId } })
-    const firstMilestoneAmount = Math.round(total * 0.1) // first CLP milestone (On Booking) = 10%
-    const ctx = buildDocContext({
-      workspace: workspace ? { name: workspace.name, settingsJson: (workspace.settingsJson as { rera?: string } | null) ?? undefined } : undefined,
-      project: unit.project ? { name: unit.project.name, reraNo: unit.project.reraNo } : undefined,
-      unit: { unitNo: unit.unitNo, carpetArea: unit.carpetArea, builtUp: unit.builtUp },
-      costSheet: deal.costSheet ? { basePrice: deal.costSheet.basePrice, gst: deal.costSheet.gst, stampDuty: deal.costSheet.stampDuty, total: deal.costSheet.total } : { total },
-      contact: deal.contact ? { firstName: deal.contact.firstName, lastName: deal.contact.lastName } : undefined,
-      extra: { milestone: "On Booking", demand_amount: firstMilestoneAmount.toLocaleString("en-IN") },
+  const result = await db.$transaction(async (tx) => {
+    // 1. Unit → BOOKED, only from a state that can actually be booked.
+    const claimed = await tx.unit.updateMany({
+      where: { id: unit.id, workspaceId: input.workspaceId, status: { in: ["AVAILABLE", "HOLD"] } },
+      data: { status: "BOOKED", holdUntil: null },
     })
-    const rendered = renderDocument(template.bodyHtml, ctx)
-    const doc = await db.generatedDocument.create({
-      data: { workspaceId: input.workspaceId, dealId: deal.id, unitId: unit.id, templateId: template.id, renderedHtml: rendered },
-    })
-    demandDocId = doc.id
-  }
+    if (claimed.count !== 1) {
+      throw new Error("This unit is no longer available to book.")
+    }
 
-  // 5. Timeline
-  await db.activity.create({
-    data: {
-      workspaceId: input.workspaceId,
-      type: "NOTE",
-      dealId: deal.id,
-      contactId: deal.contactId ?? null,
-      body: `Booking confirmed for unit ${unit.unitNo}. ${clp.count} payment milestones scheduled.`,
-      source: "system",
-      channel: "SITE_VISIT",
-      createdBy: userId,
-    },
+    // 2. Deal → BOOKING (+ link unit/plan)
+    await tx.deal.update({
+      where: { id: deal.id, workspaceId: input.workspaceId },
+      data: { bookingStage: "BOOKING", unitId: unit.id, paymentPlanId: paymentPlanId ?? null },
+    })
+
+    // 3. CLP → Payment rows (idempotent: a retried booking creates none twice)
+    const clp = await materializeCLP(
+      { workspaceId: input.workspaceId, dealId: deal.id, total, paymentPlanId },
+      tx
+    )
+
+    // 4. Demand letter #1 from the workspace DEMAND_LETTER template (if any)
+    let demandDocId: string | undefined
+    const template = await tx.documentTemplate.findFirst({ where: { workspaceId: input.workspaceId, kind: "DEMAND_LETTER" } })
+    if (template) {
+      const workspace = await tx.workspace.findUnique({ where: { id: input.workspaceId } })
+      const firstMilestoneAmount = Math.round(total * 0.1) // first CLP milestone (On Booking) = 10%
+      const ctx = buildDocContext({
+        workspace: workspace ? { name: workspace.name, settingsJson: (workspace.settingsJson as { rera?: string } | null) ?? undefined } : undefined,
+        project: unit.project ? { name: unit.project.name, reraNo: unit.project.reraNo } : undefined,
+        unit: { unitNo: unit.unitNo, carpetArea: unit.carpetArea, builtUp: unit.builtUp },
+        costSheet: deal.costSheet ? { basePrice: deal.costSheet.basePrice, gst: deal.costSheet.gst, stampDuty: deal.costSheet.stampDuty, total: deal.costSheet.total } : { total },
+        contact: deal.contact ? { firstName: deal.contact.firstName, lastName: deal.contact.lastName } : undefined,
+        extra: { milestone: "On Booking", demand_amount: firstMilestoneAmount.toLocaleString("en-IN") },
+      })
+      const rendered = renderDocument(template.bodyHtml, ctx)
+      const doc = await tx.generatedDocument.create({
+        data: { workspaceId: input.workspaceId, dealId: deal.id, unitId: unit.id, templateId: template.id, renderedHtml: rendered },
+      })
+      demandDocId = doc.id
+    }
+
+    // 5. Timeline
+    await tx.activity.create({
+      data: {
+        workspaceId: input.workspaceId,
+        type: "NOTE",
+        dealId: deal.id,
+        contactId: deal.contactId ?? null,
+        body: `Booking confirmed for unit ${unit.unitNo}. ${clp.count} payment milestones scheduled.`,
+        source: "system",
+        channel: "SITE_VISIT",
+        createdBy: userId,
+      },
+    })
+
+    return { milestones: clp.count, demandDocId }
   })
 
   revalidatePath(`/${input.workspaceId}/bookings`)
-  return { dealId: deal.id, unitId: unit.id, milestones: clp.count, demandDocId, total }
+  return { dealId: deal.id, unitId: unit.id, milestones: result.milestones, demandDocId: result.demandDocId, total }
+}
+
+/**
+ * Which milestone trigger fires when the deal reaches a stage. Only stages
+ * that correspond to a real, dated event are mapped; everything else just
+ * advances the pipeline.
+ */
+const TRIGGER_BY_STAGE: Record<string, string> = {
+  REGISTRATION: "AGREEMENT",
+  POSSESSION: "POSSESSION",
+}
+
+/**
+ * Advance a booked deal through registration → possession → closed.
+ *
+ * This is the post-booking half of the lifecycle that previously had no entry
+ * point at all: `REGISTRATION`, `POSSESSION` and `CLOSED` existed in the stage
+ * machine but nothing could move a deal into them. Possession additionally
+ * marks the unit SOLD, issues the possession letter when a template exists,
+ * and dates any milestones tied to the trigger, so collections follow reality
+ * instead of a decorative `dueTrigger` string.
+ */
+export async function advanceBookingStage(input: { workspaceId: string; dealId: string; to: string }) {
+  const userId = await authed(input.workspaceId)
+  if (!isBookingStage(input.to)) throw new Error(`Invalid stage: ${input.to}`)
+
+  const deal = await db.deal.findFirst({
+    where: { id: input.dealId, workspaceId: input.workspaceId },
+    include: { unit: { include: { project: true } }, contact: true, costSheet: true },
+  })
+  if (!deal) throw new Error("Deal not found")
+  const from = deal.bookingStage ?? "INQUIRY"
+  if (from !== input.to && !canTransition(from, input.to)) {
+    throw new Error(`Cannot move booking from ${from} to ${input.to}`)
+  }
+
+  const result = await db.$transaction(async (tx) => {
+    await tx.deal.update({ where: { id: deal.id, workspaceId: input.workspaceId }, data: { bookingStage: input.to } })
+
+    let possessionDocId: string | undefined
+    if (input.to === "POSSESSION" && deal.unitId) {
+      // BOOKED → SOLD is the only legal way into SOLD, and it is conditional so
+      // a repeated possession step cannot resurrect a unit that was resold.
+      await tx.unit.updateMany({
+        where: { id: deal.unitId, workspaceId: input.workspaceId, status: "BOOKED" },
+        data: { status: "SOLD" },
+      })
+      const template = await tx.documentTemplate.findFirst({ where: { workspaceId: input.workspaceId, kind: "POSSESSION" } })
+      if (template) {
+        const workspace = await tx.workspace.findUnique({ where: { id: input.workspaceId } })
+        const ctx = buildDocContext({
+          workspace: workspace ? { name: workspace.name, settingsJson: (workspace.settingsJson as { rera?: string } | null) ?? undefined } : undefined,
+          project: deal.unit?.project ? { name: deal.unit.project.name, reraNo: deal.unit.project.reraNo } : undefined,
+          unit: deal.unit ? { unitNo: deal.unit.unitNo, carpetArea: deal.unit.carpetArea, builtUp: deal.unit.builtUp } : undefined,
+          costSheet: deal.costSheet ? { basePrice: deal.costSheet.basePrice, gst: deal.costSheet.gst, stampDuty: deal.costSheet.stampDuty, total: deal.costSheet.total } : undefined,
+          contact: deal.contact ? { firstName: deal.contact.firstName, lastName: deal.contact.lastName } : undefined,
+          extra: { booking_date: new Date().toLocaleDateString("en-IN") },
+        })
+        const doc = await tx.generatedDocument.create({
+          data: {
+            workspaceId: input.workspaceId,
+            dealId: deal.id,
+            unitId: deal.unitId,
+            templateId: template.id,
+            renderedHtml: renderDocument(template.bodyHtml, ctx),
+          },
+          select: { id: true },
+        })
+        possessionDocId = doc.id
+      }
+    }
+
+    const trigger = TRIGGER_BY_STAGE[input.to]
+    const dated = trigger ? await applyMilestoneTrigger({ workspaceId: input.workspaceId, dealId: deal.id, trigger }, tx) : 0
+
+    await tx.activity.create({
+      data: {
+        workspaceId: input.workspaceId,
+        type: "NOTE",
+        dealId: deal.id,
+        contactId: deal.contactId ?? null,
+        body: `Booking stage ${from} → ${input.to}${dated ? `. ${dated} milestone(s) dated` : ""}`,
+        source: "system",
+        createdBy: userId,
+      },
+    })
+
+    return { possessionDocId, dated }
+  })
+
+  revalidatePath(`/${input.workspaceId}/bookings`)
+  return { dealId: deal.id, stage: input.to, ...result }
 }

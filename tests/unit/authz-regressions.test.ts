@@ -39,34 +39,43 @@ vi.mock("@/lib/permissions", () => ({
 type ContactRow = { id: string }
 type UnitRow = { id: string }
 
-const makeDb = () => ({
-  buyerPortalAccess: {
-    create: vi.fn(async (args: { data: Record<string, unknown> }) => ({ id: "bpa_1", ...args.data })),
-  },
-  contact: { findFirst: vi.fn(async (_args: unknown): Promise<ContactRow | null> => null) },
-  unit: {
-    findFirst: vi.fn(async (_args: unknown): Promise<UnitRow | null> => null),
-    update: vi.fn(async (_args: { data: Record<string, unknown> }) => ({})),
-  },
-  deal: {
-    findFirst: vi.fn(async (_args: unknown) => ({ id: "d1", bookingStage: "INQUIRY" })),
-    update: vi.fn(async (_args: { data: Record<string, unknown> }) => ({})),
-  },
-  activity: { create: vi.fn(async (_args: unknown) => ({})) },
-  workspaceMember: {
-    findUnique: vi.fn(async (_args: unknown): Promise<Record<string, unknown> | null> => null),
-    update: vi.fn(async (_args: unknown) => ({})),
-  },
-  workspace: {
-    findFirst: vi.fn(async (_args: unknown) => ({ id: "ws1" })),
-    findUnique: vi.fn(async (_args: unknown) => ({ id: "ws1" })),
-  },
-  association: { create: vi.fn(async (_args: unknown) => ({ id: "as1", name: "A" })) },
-  associationMember: {
-    create: vi.fn(async (_args: unknown) => ({})),
-    findUnique: vi.fn(async (_args: unknown): Promise<Record<string, unknown> | null> => null),
-  },
-})
+const makeDb = () => {
+  const db = {
+    $transaction: vi.fn(),
+    buyerPortalAccess: {
+      create: vi.fn(async (args: { data: Record<string, unknown> }) => ({ id: "bpa_1", ...args.data })),
+    },
+    contact: { findFirst: vi.fn(async (_args: unknown): Promise<ContactRow | null> => null) },
+    unit: {
+      findFirst: vi.fn(async (_args: unknown): Promise<UnitRow | null> => null),
+      update: vi.fn(async (_args: { data: Record<string, unknown> }) => ({})),
+      updateMany: vi.fn(async (_args: unknown) => ({ count: 1 })),
+    },
+    deal: {
+      findFirst: vi.fn(async (_args: unknown) => ({ id: "d1", bookingStage: "INQUIRY" })),
+      update: vi.fn(async (_args: { data: Record<string, unknown> }) => ({})),
+    },
+    activity: { create: vi.fn(async (_args: unknown) => ({})) },
+    auditLog: { create: vi.fn(async (_args: unknown) => ({})) },
+    workspaceMember: {
+      findUnique: vi.fn(async (_args: unknown): Promise<Record<string, unknown> | null> => null),
+      update: vi.fn(async (_args: unknown) => ({})),
+    },
+    workspace: {
+      findFirst: vi.fn(async (_args: unknown) => ({ id: "ws1" })),
+      findUnique: vi.fn(async (_args: unknown) => ({ id: "ws1" })),
+    },
+    association: { create: vi.fn(async (_args: unknown) => ({ id: "as1", name: "A" })) },
+    associationMember: {
+      create: vi.fn(async (_args: unknown) => ({})),
+      findUnique: vi.fn(async (_args: unknown): Promise<Record<string, unknown> | null> => null),
+    },
+  }
+  // The booking actions run their writes in a transaction; the double executes
+  // the callback against itself so assertions still observe the same mocks.
+  db.$transaction.mockImplementation(async (fn: (tx: typeof db) => unknown) => fn(db))
+  return db
+}
 
 type MockDb = ReturnType<typeof makeDb>
 
@@ -152,16 +161,19 @@ describe("createBuyerAccess", () => {
 
 describe("holdUnit", () => {
   it("refuses to hold a unit that is not in the caller's workspace", async () => {
+    // The conditional claim is scoped by workspaceId, so a foreign unit simply
+    // matches zero rows.
+    db.unit.updateMany.mockResolvedValue({ count: 0 })
     const m = await import("@/modules/booking/actions")
     await expect(
       m.holdUnit({ workspaceId: "ws1", dealId: "d1", unitId: "u_foreign" }),
     ).rejects.toThrow()
-    // Cross-tenant inventory sabotage: the unit update must not happen.
-    expect(db.unit.update).not.toHaveBeenCalled()
+    // Cross-tenant inventory sabotage: no deal write may follow a failed claim.
+    expect(db.deal.update).not.toHaveBeenCalled()
   })
 
   it("never writes a foreign unitId onto the deal", async () => {
-    db.unit.findFirst.mockResolvedValue(null)
+    db.unit.updateMany.mockResolvedValue({ count: 0 })
     const m = await import("@/modules/booking/actions")
     await m.holdUnit({ workspaceId: "ws1", dealId: "d1", unitId: "u_foreign" }).catch(() => {})
     // Even on the failure path, no deal write may carry the unverified id —
@@ -172,10 +184,10 @@ describe("holdUnit", () => {
   })
 
   it("holds the unit and links the deal when the unit is in the workspace", async () => {
-    db.unit.findFirst.mockResolvedValue({ id: "u1" })
+    db.unit.updateMany.mockResolvedValue({ count: 1 })
     const m = await import("@/modules/booking/actions")
     await m.holdUnit({ workspaceId: "ws1", dealId: "d1", unitId: "u1", hours: 24 })
-    expect(db.unit.findFirst).toHaveBeenCalledWith(
+    expect(db.unit.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: expect.objectContaining({ id: "u1", workspaceId: "ws1" }) }),
     )
     expect(db.deal.update).toHaveBeenCalledWith(

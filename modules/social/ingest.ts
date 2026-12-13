@@ -94,8 +94,23 @@ export async function resolveInboundWorkspace(params: {
   return { status: "unresolved" }
 }
 
-async function uniqueContactOwner(senderNumber?: string | null, within?: string[]): Promise<string | null> {
-  const key = phoneLookupKey(senderNumber ?? "")
+/**
+ * Route an inbound webhook that identifies its account by provider account id
+ * rather than a phone number (Unipile). The connection row is the tenant key:
+ * `SocialConnection` is unique on `[workspaceId, provider, externalAccountId]`,
+ * so an account id resolves to exactly one workspace or none.
+ */
+export async function resolveInboundWorkspaceByAccount(provider: string, accountId?: string | null): Promise<InboundRoute> {
+  if (!accountId) return { status: "unresolved" }
+  const conn = await db.socialConnection.findFirst({
+    where: { provider, externalAccountId: accountId },
+    select: { workspaceId: true },
+  })
+  if (!conn) return { status: "unresolved" }
+  return { status: "resolved", workspaceId: conn.workspaceId, via: "connection" }
+}
+
+async function uniqueContactOwner(senderNumber?: string | null, within?: string[]): Promise<string | null> {  const key = phoneLookupKey(senderNumber ?? "")
   if (!key) return null
   const contacts = await db.contact.findMany({
     where: { phone: { contains: key }, ...(within?.length ? { workspaceId: { in: within } } : {}) },
@@ -194,6 +209,11 @@ export async function ingestInboundMessage(
             createdBy: "system:whatsapp",
           },
           select: { id: true },
+        })
+        // First touch only: one row per conversation would drown the history in
+        // every inbound message. Later messages are already on the timeline.
+        await tx.leadTouch.create({
+          data: { workspaceId, contactId: contact.id, source: "WHATSAPP_INBOUND", meta: { whatsapp: sender } },
         })
       }
 

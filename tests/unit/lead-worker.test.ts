@@ -10,6 +10,7 @@ const db = vi.hoisted(() => ({
   workspaceMember: { findMany: vi.fn() },
   workspace: { findUnique: vi.fn() },
   leadSourceConfig: { findUnique: vi.fn() },
+  leadTouch: { create: vi.fn() },
 }))
 vi.mock("@/lib/db", () => ({ db }))
 

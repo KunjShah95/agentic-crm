@@ -9,7 +9,6 @@ import { createFollowUps, getNextBestActions } from "@/modules/ai/actions"
 import type { SuggestedAction } from "@/modules/ai/suggest"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
 
 const ACTION_ICON: Record<SuggestedAction["action"], React.ReactNode> = {
   CALL: <Phone className="size-3.5" />,
@@ -93,7 +92,6 @@ export function NextBestActionsCard({
                   <div className="truncate text-xs text-muted-foreground">{a.reason}</div>
                 </div>
               </div>
-              <Badge variant="secondary" className="tabular-nums shrink-0">{a.priority}</Badge>
             </div>
           ))
         )}

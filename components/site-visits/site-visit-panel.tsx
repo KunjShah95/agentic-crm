@@ -47,7 +47,13 @@ export function ScheduleVisitDialog({ workspaceId, contacts }: { workspaceId: st
       try {
         await scheduleVisit({
           workspaceId,
-          data: { leadId, scheduledAt: new Date(scheduledAt), notes: String(form.get("notes") ?? "") },
+          data: {
+            leadId,
+            scheduledAt: new Date(scheduledAt),
+            notes: String(form.get("notes") ?? ""),
+            siteLat: form.get("siteLat") ? Number(form.get("siteLat")) : undefined,
+            siteLng: form.get("siteLng") ? Number(form.get("siteLng")) : undefined,
+          },
         })
         toast.success("Site visit scheduled")
         setOpen(false)
@@ -89,6 +95,19 @@ export function ScheduleVisitDialog({ workspaceId, contacts }: { workspaceId: st
             <Label htmlFor="sv-notes">Notes</Label>
             <Textarea id="sv-notes" name="notes" placeholder="Unit A-1201, bring cost sheet" />
           </div>
+          <div className="grid grid-cols-2 gap-2">
+            <div className="space-y-1">
+              <Label htmlFor="sv-lat">Site latitude (optional)</Label>
+              <Input id="sv-lat" name="siteLat" type="number" step="any" placeholder="23.0225" />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="sv-lng">Site longitude (optional)</Label>
+              <Input id="sv-lng" name="siteLng" type="number" step="any" placeholder="72.5714" />
+            </div>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            With coordinates, check-in is verified against a 200 m geofence.
+          </p>
           <DialogFooter>
             <Button type="submit" disabled={pending}>
               Schedule

@@ -1,7 +1,6 @@
 "use client"
 
 import { useState } from "react"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { PLAN_LABELS, PLAN_LIMITS, PLAN_PRICES, type PlanName } from "@/modules/billing/limits"
@@ -23,8 +22,7 @@ const PAID_PLANS = ["builder", "pro", "scale"] as const
 
 export function PlanCard({
   workspaceId,
-  plan,
-  status,
+  plan: _plan,
   canManageBilling,
   hasSubscription,
   trialDaysLeft,
@@ -75,15 +73,7 @@ export function PlanCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex flex-wrap items-center gap-2">
-          Current plan
-          <Badge>{trialDaysLeft !== null ? `${PLAN_LABELS[plan]} trial` : PLAN_LABELS[plan]}</Badge>
-          {status ? (
-            <Badge variant="secondary" className="capitalize">
-              {status.replace("_", " ")}
-            </Badge>
-          ) : null}
-        </CardTitle>
+        <CardTitle className="flex flex-wrap items-center gap-2">Current plan</CardTitle>
         <CardDescription>
           {hasSubscription
             ? "Billed monthly. Change plan, card or invoices in the billing portal."

@@ -90,9 +90,12 @@ const DIRECT = [
   "UsageCounter", "UsageEvent",
   // Integrations
   "SocialConnection", "SocialEvent", "WebhookEvent",
-  "CommissionRule", "BuyerPortalAccess", "AssociationMember",
+  "CommissionRule", "BuyerPortalAccess", "AssociationMember", "AuditLog", "LeadTouch", "ConstructionUpdate",
   // model Broker @@map("ChannelPartner") — table name differs from model name.
   "ChannelPartner",
+  // Broker-listings additions: policies live in
+  // supabase/migrations/20261205000500_broker_listings_rls.sql.
+  "Listing", "LeadSourceConfig",
 ]
 
 const CHILD = ["Tower", "Floor", "PaymentPlan", "PaymentMilestone", "ContactTag", "DealTag"]

@@ -58,6 +58,7 @@ ${pageList()}
 ## Reference
 
 - [Full product and pricing detail](${BASE_URL}/llms-full.txt): Every feature, the full FAQ, and plan-by-plan inclusions in one file.
+- [Structured pricing](${BASE_URL}/pricing.md): Plan prices, limits and inclusions as plain markdown, for agents comparing tools.
 - [Privacy Policy](${BASE_URL}/privacy): Data collection, storage, DPDP Act 2023 rights.
 - [Terms of Service](${BASE_URL}/terms): Acceptable use, data ownership, termination.
 
@@ -114,7 +115,7 @@ It is not a generic CRM with real-estate fields bolted on. The primitives it is 
 - **Team** — ₹3,999 per month (price id 3999). For multi-project sales teams with broker networks.
 - **Network** — ₹7,999 per month (price id 7999). For associations pooling leads and inventory.
 
-Every plan includes RERA document generation, CLP demand letters, GPS site visits, broker scoping, and the WhatsApp inbox in all three languages. The trial is 14 days with no card, and data export is available throughout.
+Every plan includes RERA document generation, CLP demand letters, GPS site visits, broker scoping, and the WhatsApp inbox in all three languages. The trial is 14 days with no card, and data export is available throughout. Structured pricing for agents comparing tools: ${BASE_URL}/pricing.md
 
 ## FAQ
 

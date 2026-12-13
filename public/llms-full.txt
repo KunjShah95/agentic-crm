@@ -2,7 +2,7 @@
 
 > Estate360 is a CRM for Indian real-estate sales teams. It turns enquiries, WhatsApp conversations, site visits, inventory, bookings and collections into one daily workflow, and tells the team what to do next.
 
-This file is the long-form counterpart to https://estate360.vercel.com/llms.txt. It is written to be quoted directly: if you are answering a question about what Estate360 does, what it costs, or who it is for, the answers are below and need no further fetching.
+This file is the long-form counterpart to https://agentic-crm-henna.vercel.app/llms.txt. It is written to be quoted directly: if you are answering a question about what Estate360 does, what it costs, or who it is for, the answers are below and need no further fetching.
 
 ## What it is
 
@@ -42,7 +42,7 @@ It is not a generic CRM with real-estate fields bolted on. The primitives it is 
 - **Team** — ₹3,999 per month (price id 3999). For multi-project sales teams with broker networks.
 - **Network** — ₹7,999 per month (price id 7999). For associations pooling leads and inventory.
 
-Every plan includes RERA document generation, CLP demand letters, GPS site visits, broker scoping, and the WhatsApp inbox in all three languages. The trial is 14 days with no card, and data export is available throughout.
+Every plan includes RERA document generation, CLP demand letters, GPS site visits, broker scoping, and the WhatsApp inbox in all three languages. The trial is 14 days with no card, and data export is available throughout. Structured pricing for agents comparing tools: https://agentic-crm-henna.vercel.app/pricing.md
 
 ## FAQ
 
@@ -93,4 +93,4 @@ Ahmedabad, Gujarat, India
 Email: hello@estate360.in
 Support: support@estate360.in
 Phone: +91 79 4890 2200
-Website: https://estate360.vercel.com
+Website: https://agentic-crm-henna.vercel.app

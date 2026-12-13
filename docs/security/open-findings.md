@@ -460,3 +460,44 @@ page has (`site-visits`, `documents`, `organizations/[id]`), and four inline
 
 The HIGH finding above (no RLS backstop) is untouched by this work and remains
 the larger risk.
+---
+
+## RLS cutover status (2026-12-05)
+
+The tenant GUC plumbing now exists, behind an opt-in flag. The credential switch
+itself is still an operator step, because the failure mode is every tenant query
+returning zero rows.
+
+**Implemented in code**
+
+- `lib/tenant-context.ts` carries the tenant through the async call chain
+  (`AsyncLocalStorage`) and exposes `RLS_ENFORCE`.
+- `lib/db.ts` installs a Prisma query extension that, when `RLS_ENFORCE` is on
+  and a tenant is in scope, runs each operation in a transaction that sets
+  `app.current_tenant_id` transaction-locally. It is a pass-through otherwise.
+- `withTenantTransaction(workspaceId, fn)` runs a unit of work in one
+  transaction with the GUC set, for tenant-scoped writes.
+- `requireWorkspaceMember` and `resolveViewerScope` enter the tenant context
+  once membership is proven, so every query after the gate is scoped.
+
+**Still required before flipping `DATABASE_URL` to `estate360_app`**
+
+1. **Policies for tables read before a tenant is known.** Auth and session
+   lookups read `User` and `Workspace` before any membership row exists; neither
+   has a policy today, so under the app role they are deny-all. Add policies
+   (or keep those reads on a privileged connection).
+2. **A maintenance connection.** The cron sweeps (hold expiry, overdue
+   payments, follow-up escalation, WhatsApp drain) are intentionally
+   cross-tenant and run with no tenant context. They need either a service
+   connection or per-tenant iteration.
+3. **Verify against the live database:** `npx tsx scripts/enable-rls.ts` must
+   pass all five checks (BYPASSRLS, policies present, GUC round-trip, tenant
+   predicate returns rows, table ownership).
+4. **Cut over:** point `DATABASE_URL` at `estate360_app`, set
+   `RLS_ENFORCE=true`, run the full unit suite and an end-to-end smoke
+   (signup, login, workspace switch, lead ingest, booking, buyer portal).
+5. **Rollback:** restore the `postgres` URL and unset `RLS_ENFORCE`. The
+   extension becomes inert; no code change is needed.
+
+Until step 3 passes, the honest status remains: **one enforced isolation layer**
+(the app-layer `workspaceId` filter, guarded by `tests/unit/tenant-scope-guard.test.ts`).

@@ -121,6 +121,17 @@ const EXEMPT: Record<string, string> = {
   // count/query pair consistent by construction.
   "contact.findMany@modules/contacts/queries.ts": EXEMPT_REASON.sharedWhereContact,
   "contact.count@modules/contacts/queries.ts": EXEMPT_REASON.sharedWhereContact,
+
+  // ── Global maintenance jobs ──────────────────────────────────────────────
+  // Both are cross-tenant sweeps with no request tenant to filter on: they run
+  // over every workspace's rows by design. They are reached only through
+  // `cronAuthorized` (bearer CRON_SECRET, fail-closed in production), and they
+  // only flip a state column whose predicate is the state itself.
+  "payment.updateMany@app/api/cron/payments-overdue/route.ts":
+    "Global overdue sweep: DUE milestones past dueDate across all tenants. Authenticated by CRON_SECRET; no tenant context exists to scope by.",
+  "unit.updateMany@app/api/cron/hold-expiry/route.ts":
+    "Global hold-expiry sweep: HOLD units past holdUntil across all tenants. Authenticated by CRON_SECRET; no tenant context exists to scope by.",
+
 }
 
 /**

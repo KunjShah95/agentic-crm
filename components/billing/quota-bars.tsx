@@ -1,5 +1,4 @@
 import { PLAN_LABELS, PLAN_LIMITS, UNLIMITED, type PlanName } from "@/modules/billing/limits"
-import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
 
@@ -34,9 +33,6 @@ function Bar({
     return (
       <div className="flex items-center justify-between gap-2">
         <span className="text-sm font-medium">{label}</span>
-        <Badge variant="secondary" className="tabular-nums">
-          {used.toLocaleString()} · Unlimited
-        </Badge>
       </div>
     )
   }
@@ -46,9 +42,6 @@ function Bar({
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between gap-2">
         <span className="text-sm font-medium">{label}</span>
-        <Badge variant={over ? "destructive" : "secondary"} className="tabular-nums">
-          {used.toLocaleString()} / {limit.toLocaleString()}
-        </Badge>
       </div>
       <Progress value={value} aria-label={`${label} usage`} />
       <p className="text-xs text-muted-foreground">

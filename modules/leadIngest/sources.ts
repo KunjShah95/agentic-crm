@@ -46,6 +46,22 @@ const CANONICAL_MAP: Record<string, string> = {
   zoho: "ZOHO",
   oracle_cx: "ORACLE_CX",
   oraclecx: "ORACLE_CX",
+  // Broker-side channels: more portals plus the offline sources a broker
+  // logs by hand from the quick-capture form.
+  olx: "OLX",
+  squareyards: "SQUARE_YARDS",
+  square_yards: "SQUARE_YARDS",
+  commonfloor: "COMMONFLOOR",
+  makaan: "MAKAAN",
+  proptiger: "PROPTIGER",
+  whatsapp: "WHATSAPP",
+  referral: "REFERRAL",
+  phone_call: "PHONE_CALL",
+  call: "PHONE_CALL",
+  newspaper: "NEWSPAPER",
+  hoarding: "HOARDING",
+  signboard: "HOARDING",
+  listing_page: "LISTING_PAGE",
 }
 
 export const KNOWN_SLUGS: ReadonlySet<string> = new Set(Object.keys(CANONICAL_MAP))

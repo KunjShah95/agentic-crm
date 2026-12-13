@@ -6,9 +6,8 @@ import { auth } from "@/lib/auth"
 import { db } from "@/lib/db"
 import { formatDate } from "@/lib/format"
 import { canManageBilling } from "@/lib/permissions"
-import { PLAN_LABELS, isPayingStatus, resolveEffectivePlan } from "@/modules/billing/limits"
+import { isPayingStatus, resolveEffectivePlan } from "@/modules/billing/limits"
 import { periodKey, periodKeyFor } from "@/modules/billing/quota"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { QuotaBars } from "@/components/billing/quota-bars"
@@ -108,14 +107,6 @@ export default async function BillingSettingsPage({
         <CardContent className="flex flex-col gap-3 text-sm">
           <div className="flex items-center gap-2">
             <span className="text-muted-foreground">Plan</span>
-            <Badge>{PLAN_LABELS[plan]}</Badge>
-            {subscription?.status ? (
-              <Badge variant="outline" className="capitalize">
-                {subscription.status}
-              </Badge>
-            ) : (
-              <Badge variant="outline">no subscription</Badge>
-            )}
           </div>
           {subscription?.currentPeriodEnd ? (
             <p className="text-muted-foreground">

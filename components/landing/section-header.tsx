@@ -55,15 +55,15 @@ export function SectionHeader({
           "font-display font-semibold text-balance",
           eyebrow ? "mt-3" : "",
           size === "lg"
-            ? "text-[34px] leading-[1.06] tracking-[-0.03em] sm:text-[44px]"
-            : "text-[28px] leading-[1.1] tracking-[-0.025em] sm:text-[34px]"
+            ? "text-[36px] leading-[1.02] tracking-[-0.04em] sm:text-[52px]"
+            : "text-[30px] leading-[1.05] tracking-[-0.035em] sm:text-[42px]"
         )}
       >
         {title}
       </h2>
 
       {body ? (
-        <p className="mt-4 max-w-[60ch] text-[15px] leading-7 text-muted-foreground text-pretty">
+        <p className="mt-5 max-w-[60ch] text-[16px] leading-7 text-muted-foreground text-pretty">
           {body}
         </p>
       ) : null}

@@ -69,6 +69,10 @@ const REGISTRY: Record<string, Entry> = {
     state: "scoped",
     reason: "Parent row and the nested deals relation are both filtered.",
   },
+  "contacts/queries::getLeadSourceHistory": {
+    state: "scoped",
+    reason: "The contact lookup applies brokerContactScope before any touch row is read.",
+  },
   "deals/queries::getPipeline": {
     state: "scoped",
     reason: "Kanban board is the broker's primary view of their book.",
@@ -119,7 +123,15 @@ const REGISTRY: Record<string, Entry> = {
   },
   "property/queries::listUnits": {
     state: "workspace-wide",
-    reason: "Inventory is not broker-scoped in this schema — Unit has no brokerId; allocation is expressed through Deal.brokerId.",
+    reason: "Inventory is not broker-scoped in this schema - Unit has no brokerId; allocation is expressed through Deal.brokerId.",
+  },
+  "property/queries::listConstructionUpdates": {
+    state: "workspace-wide",
+    reason: "Project progress catalogue, not broker-allocated. Same reasoning as listProjects; the project page is workspace-scoped.",
+  },
+  "property/queries::listBuyerVisibleUpdates": {
+    state: "workspace-wide",
+    reason: "Buyer-facing read: only rows explicitly published and only for projects the buyer owns a unit in. No broker dimension.",
   },
   "booking/queries::listBookableUnits": {
     state: "workspace-wide",
@@ -128,6 +140,39 @@ const REGISTRY: Record<string, Entry> = {
   "booking/queries::listPaymentPlans": {
     state: "workspace-wide",
     reason: "Payment plans hang off Project, which is not broker-scoped.",
+  },
+  // ── Listings ───────────────────────────────────────────────────────────────
+  "listings/queries::getListing": {
+    state: "scoped",
+    reason: "Listing is shared stock, but its nested deals are filtered by brokerScopeFilter so a broker sees only their own deals on it.",
+  },
+  "listings/queries::matchingBuyers": {
+    state: "scoped",
+    reason: "Buyer matching reads Contacts, which have no brokerId; brokerContactScope reaches them through deals.",
+  },
+  "listings/queries::listListings": {
+    state: "workspace-wide",
+    reason: "Listing is the broker's shared stock list - it has assignedToId, not brokerId - and the page is the workspace's property directory, not a per-broker book.",
+  },
+  "listings/queries::listingStats": {
+    state: "workspace-wide",
+    reason: "Aggregate counts over the shared listing stock; no row-level buyer data is returned.",
+  },
+  "listings/queries::matchingListingsForContact": {
+    state: "workspace-wide",
+    reason: "Reads Listing, which has no brokerId; the contact requirement is supplied by the caller, who has already been scoped at the contact read.",
+  },
+  "listings/queries::getPublicStorefront": {
+    state: "workspace-wide",
+    reason: "Public storefront. The workspace is resolved from its slug first and only published, ACTIVE listings are selected.",
+  },
+  "listings/queries::getPublicListing": {
+    state: "workspace-wide",
+    reason: "Public listing page. Scoped by the slug-resolved workspaceId plus published/not-DRAFT, and selects the public projection only (never owner contact or commission).",
+  },
+  "listings/queries::bumpListingViews": {
+    state: "workspace-wide",
+    reason: "Fire-and-forget counter increment on a public page view; it returns no tenant data.",
   },
   "sites/queries::getPublicProject": {
     state: "workspace-wide",

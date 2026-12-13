@@ -45,7 +45,14 @@ function scriptedTables(): Set<string> {
   return tables
 }
 
-const MIGRATION = "prisma/migrations/20261004120000_rls_policies/migration.sql"
+/**
+ * Migrations are now Supabase-CLI SQL files (`supabase/migrations/*.sql`), not
+ * Prisma migration directories. The RLS policy surface is split across the
+ * original 31-table policy file and the later broker-listings additions.
+ */
+const MIGRATION = "supabase/migrations/20261205000400_rls_policies.sql"
+const POLICY_FILES = [MIGRATION, "supabase/migrations/20261205000500_broker_listings_rls.sql"]
+const readPolicies = () => POLICY_FILES.map((f) => read(f)).join("\n")
 
 describe("RLS cutover stays in step with the schema", () => {
   it("lists every tenant-owned table in the cutover script", () => {
@@ -62,7 +69,7 @@ describe("RLS cutover stays in step with the schema", () => {
   })
 
   it("has a policy in the migration for every table the script enables", () => {
-    const sql = read(MIGRATION)
+    const sql = readPolicies()
     const scripted = scriptedTables()
 
     // The migration builds policies in a FOREACH loop over a name list, so the
@@ -114,14 +121,14 @@ describe("RLS cutover stays in step with the schema", () => {
     // safe to enable as-is, so this test records the intent rather than pretending
     // the current shape is correct.
     expect(scriptedTables().has("WorkspaceMember")).toBe(true)
-    const sql = read(MIGRATION)
+    const sql = readPolicies()
     expect(sql).toMatch(/WorkspaceMember[\s\S]{0,400}loadMemberships|loadMemberships[\s\S]{0,400}WorkspaceMember/)
   })
 })
 
 describe("RLS policies fail closed", () => {
   const sql = fs.existsSync(path.join(REPO_ROOT, MIGRATION))
-    ? read(MIGRATION)
+    ? readPolicies()
     : ""
 
   /** Strip `--` comments so prose about USING cannot be counted as SQL. */
@@ -248,7 +255,7 @@ describe("RLS policies fail closed", () => {
     // every real Supabase database, since they all ship with RLS on.
     // `sql` is comment-stripped for the other assertions, but this one needs the
     // whole DO block including its predicate, so match against the raw file.
-    const raw = read(MIGRATION)
+    const raw = readPolicies()
     const block = raw.match(/DO \$\$[\s\S]*?IF off IS NOT NULL THEN[\s\S]*?END IF;[\s\S]*?\$\$;/)
     expect(block, "RLS self-check DO block not found").not.toBeNull()
     expect(block![0]).toMatch(/AND NOT c\.relrowsecurity/)

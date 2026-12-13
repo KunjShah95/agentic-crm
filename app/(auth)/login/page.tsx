@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 import Link from "next/link"
 
 import { LoginForm } from "@/components/auth/login-form"
+import { Alert } from "@/components/ui/alert"
 import {
   Card,
   CardContent,
@@ -17,7 +18,13 @@ export const metadata: Metadata = {
   alternates: { canonical: "/login" },
 }
 
-export default function LoginPage() {
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ checkEmail?: string; error?: string }>
+}) {
+  const { checkEmail, error } = await searchParams
+
   return (
     <Card>
       <CardHeader>
@@ -25,6 +32,17 @@ export default function LoginPage() {
         <CardDescription>Sign in to continue to your workspace.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-5">
+        {checkEmail && (
+          <Alert>
+            Account created. Check <strong>{checkEmail}</strong> for a confirmation
+            link, then sign in.
+          </Alert>
+        )}
+        {error === "auth" && (
+          <Alert variant="destructive">
+            That link is invalid or has expired. Try signing in again.
+          </Alert>
+        )}
         <LoginForm />
         <p className="text-center text-sm text-muted-foreground">
           New here?{" "}

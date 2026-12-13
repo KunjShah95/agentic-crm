@@ -4,6 +4,7 @@ import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { ArrowRight } from "lucide-react"
 import { GTM_EVENTS, trackEvent } from "@/lib/analytics"
+import { ShaderStage } from "@/components/landing/shader-stage"
 
 /**
  * The closer: why it was built, then the one action, once more.
@@ -13,11 +14,9 @@ import { GTM_EVENTS, trackEvent } from "@/lib/analytics"
  * here may reintroduce them. PROOF states operational change as capability; if
  * real quotes arrive, they belong in their own section with consent on file.
  *
- * Deliberately flat. An earlier pass put this on an inverted panel with a
- * blurred brand bloom and icon chips, and it read as generated: glow plus slab
- * plus chip is the stock "final CTA" template. What carries the weight now is
- * type size, hairline rules and numbered claims, the same materials as the
- * rest of the page.
+ * Bookends the hero: the same shader stage, so the page opens and closes on
+ * one lit surface. The weight is still carried by type size and the numbered
+ * claims; the stage is ground, not decoration (no icon chips, no glow slab).
  */
 const PROOF = [
   {
@@ -44,13 +43,15 @@ export function ManifestoSection({
   const cta = isAuthed && workspaceSlug ? `/${workspaceSlug}/dashboard` : "/signup"
 
   return (
-    <section id="manifesto" className="border-t border-border/70 bg-background">
-      <div className="mx-auto grid max-w-[1280px] gap-14 px-6 py-20 lg:grid-cols-[1.05fr_0.95fr] lg:gap-20 lg:px-8 lg:py-28">
+    <section id="manifesto" className="px-3 pb-3 sm:px-4 sm:pb-4">
+      <div className="dark stage relative isolate overflow-hidden rounded-md">
+      <ShaderStage intensity="soft" />
+      <div className="mx-auto grid max-w-[1280px] gap-14 px-6 py-20 lg:grid-cols-[1.05fr_0.95fr] lg:gap-20 lg:px-12 lg:py-32">
         <div>
-          <h2 className="font-display text-[34px] font-semibold leading-[1.06] tracking-[-0.03em] text-balance sm:text-[46px]">
-            Possession is not luck.
+          <h2 className="font-display text-[38px] font-semibold leading-[1.02] tracking-[-0.04em] text-balance sm:text-[56px]">
+            <span className="text-stage-gradient">Possession is not luck.</span>
             <br />
-            <span className="text-muted-foreground">It is a loop that closes.</span>
+            <span className="italic text-foreground/55">It is a loop that closes.</span>
           </h2>
           <p className="mt-5 max-w-[46ch] text-[15px] leading-7 text-muted-foreground text-pretty">
             We built Estate360 for NAAR-registered builders in Ahmedabad: two to
@@ -63,7 +64,7 @@ export function ManifestoSection({
             <Button
               variant="brand"
               size="lg"
-              className="h-12 gap-2 px-6 text-[15px]"
+              className="group h-12 gap-2 rounded-md px-6 text-[15px] shadow-[inset_0_1px_0_oklch(1_0_0/0.3),0_10px_30px_-10px_oklch(0.68_0.16_68/0.8)] active:scale-[0.98]"
               render={
                 <Link
                   href={cta}
@@ -79,7 +80,7 @@ export function ManifestoSection({
             </Button>
             <Link
               href="/demo"
-              className="tap-target text-[15px] font-medium underline underline-offset-4 hover:text-brand-solid"
+              className="tap-target text-[15px] font-medium underline underline-offset-4 hover:text-brand"
             >
               Or book a demo
             </Link>
@@ -90,13 +91,13 @@ export function ManifestoSection({
           </p>
         </div>
 
-        <ol className="self-center border-t border-foreground">
+        <ol className="glass self-center rounded-md px-6 py-2">
           {PROOF.map((p, i) => (
             <li
               key={p.claim}
-              className="grid grid-cols-[2.25rem_1fr] gap-x-4 border-b border-border/70 py-6"
+              className="grid grid-cols-[2.25rem_1fr] gap-x-4 border-b border-white/[0.07] py-6 last:border-b-0"
             >
-              <span className="pt-1 text-[12px] font-medium tabular-nums text-muted-foreground">
+              <span data-mono="id" className="pt-1 font-mono text-[12px] font-medium tabular-nums text-brand">
                 0{i + 1}
               </span>
               <div>
@@ -108,6 +109,7 @@ export function ManifestoSection({
             </li>
           ))}
         </ol>
+      </div>
       </div>
     </section>
   )

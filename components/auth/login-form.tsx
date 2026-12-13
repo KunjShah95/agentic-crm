@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
+import Link from "next/link"
 import { LoaderCircle } from "lucide-react"
 
 import { loginAction } from "@/lib/actions/auth"
@@ -71,6 +72,15 @@ export function LoginForm() {
           />
         </Field>
       </FieldGroup>
+
+      <div className="-mt-2 text-right">
+        <Link
+          href="/forgot-password"
+          className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+        >
+          Forgot password?
+        </Link>
+      </div>
 
       {error && (
         <Alert variant="destructive">

@@ -40,10 +40,30 @@
  * hostile. `resolveBaseUrl` is exported so the behaviour is directly testable.
  */
 export function resolveBaseUrl(
-  env: { NEXT_PUBLIC_SITE_URL?: string; NODE_ENV?: string } = process.env
+  env: {
+    NEXT_PUBLIC_SITE_URL?: string
+    NODE_ENV?: string
+    VERCEL_PROJECT_PRODUCTION_URL?: string
+    VERCEL_URL?: string
+  } = process.env
 ): string {
   const configured = env.NEXT_PUBLIC_SITE_URL?.trim()
   if (configured) return configured.replace(/\/+$/, "")
+
+  /*
+   * Vercel supplies the deployment origin itself: the project's production
+   * domain, then the per-deployment URL. Both outrank localhost — on the
+   * deployed site, a localhost fallback ships canonicals, sitemap entries
+   * and llms.txt links addressed to a machine that does not exist, which is
+   * the silent failure this function already documents for the old default.
+   * These are platform-provided values, not a guessed domain, so they do not
+   * reintroduce it. The explicit env var still wins: it is how a custom
+   * domain takes over from the `*.vercel.app` host.
+   */
+  const productionHost = env.VERCEL_PROJECT_PRODUCTION_URL?.trim()
+  if (productionHost) return `https://${productionHost.replace(/\/+$/, "")}`
+  const deploymentHost = env.VERCEL_URL?.trim()
+  if (deploymentHost) return `https://${deploymentHost.replace(/\/+$/, "")}`
 
   if (env.NODE_ENV === "production") {
     console.warn(
@@ -217,6 +237,39 @@ export const PAGES: PageSpec[] = [
       "Generic CRMs model contacts and deals; Estate360 models units, cost sheets, CLP milestones and RERA documents — built for Indian residential sales.",
     primary: "real estate crm vs generic crm",
     secondary: ["crm for builders india", "hubspot alternative real estate india"],
+    index: true,
+    changefreq: "monthly",
+    priority: 0.7,
+  },
+  {
+    path: "/compare/sell-do",
+    title: "Estate360 vs Sell.Do for Indian Builders | Estate360",
+    description:
+      "Sell.Do suits large launches and quotes per user. Estate360 starts at ₹1,499 per workspace, with CLP collections, RERA letters and broker-scoped inventory.",
+    primary: "sell.do alternative",
+    secondary: ["estate360 vs sell.do", "real estate crm for project launches"],
+    index: true,
+    changefreq: "monthly",
+    priority: 0.7,
+  },
+  {
+    path: "/compare/zoho-crm",
+    title: "Estate360 vs Zoho CRM for Real Estate | Estate360",
+    description:
+      "Zoho CRM is flexible and inexpensive per user, but units, cost sheets and CLP milestones are DIY modules. Estate360 models them natively for Indian builder teams.",
+    primary: "zoho crm alternative real estate",
+    secondary: ["zoho crm for real estate", "crm for builders india"],
+    index: true,
+    changefreq: "monthly",
+    priority: 0.7,
+  },
+  {
+    path: "/compare/leadsquared",
+    title: "Estate360 vs LeadSquared for Developers | Estate360",
+    description:
+      "LeadSquared fits calling floors and lead routing. Estate360 adds unit inventory, holds, cost sheets, CLP collections and broker commissions in one workspace.",
+    primary: "leadsquared alternative real estate",
+    secondary: ["estate360 vs leadsquared", "lead management software for builders"],
     index: true,
     changefreq: "monthly",
     priority: 0.7,

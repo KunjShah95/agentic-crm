@@ -13,7 +13,6 @@ import { moveDealStageAction } from "@/lib/actions/deals"
 const MOVE_UNDO_WINDOW_MS = 8_000
 import { formatDate, formatMoney } from "@/lib/format"
 import { initials } from "@/lib/format"
-import { Badge } from "@/components/ui/badge"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import {
   Select,
@@ -296,11 +295,6 @@ export function KanbanBoard({
                                 <span className="text-[15px] font-semibold tabular-nums">
                                   {formatMoney(deal.value, deal.currency)}
                                 </span>
-                                {deal.probability != null && (
-                                  <Badge variant="secondary" className="px-1.5 py-px text-[10px]">
-                                    {deal.probability}%
-                                  </Badge>
-                                )}
                               </div>
 
                               <div className="mt-2 flex items-center justify-between border-t pt-2">

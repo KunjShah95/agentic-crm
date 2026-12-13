@@ -1,6 +1,7 @@
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { ArrowRight } from "lucide-react"
+import { ShaderStage } from "@/components/landing/shader-stage"
 
 type Props = {
   eyebrow?: string
@@ -11,52 +12,43 @@ type Props = {
 }
 
 /**
- * Above-the-fold hero for the marketing subpages (/product, /pricing, /contact).
+ * Above-the-fold hero for the marketing subpages (/product, /pricing, /contact…).
  *
- * Changed in the anti-slop pass:
- *  - The glassy rounded-full badge with a status dot and backdrop-blur is gone.
- *    It was the same templated eyebrow pill the home hero had. Now the same
- *    rule-and-label eyebrow the home hero uses, so the two read as one system.
- *  - Buttons came off pills onto the page's single radius scale.
- *  - ShaderBackground + SpotlightGrid are replaced by the shared .field-gradient
- *    wash, so every marketing hero draws from one gradient. Both components were
- *    used nowhere else and have been removed; the intent behind them (a lit,
- *    non-flat hero ground) is preserved in CSS at a fraction of the cost.
+ * Sits on the same `ShaderStage` as the home hero (softer intensity), so every
+ * marketing page opens on one lit ink surface and the floating header always
+ * has a dark ground under it at scroll 0. `.dark` on the section scopes the
+ * dark token set, so the stage reads the same in either theme.
  */
 export function PageHero({ eyebrow, title, description, primaryCta, secondaryCta }: Props) {
   return (
-    <section className="relative isolate overflow-hidden border-b border-border/70">
-      <div aria-hidden className="field-gradient -z-10" />
-      <div
-        aria-hidden
-        className="absolute inset-x-0 bottom-0 -z-10 h-32 bg-gradient-to-t from-background to-transparent"
-      />
+    <section className="dark stage relative isolate overflow-hidden">
+      <ShaderStage intensity="soft" />
 
-      <div className="relative mx-auto max-w-[880px] px-6 pb-16 pt-16 lg:pb-24 lg:pt-20">
+      <div className="relative mx-auto max-w-[920px] px-6 pb-20 pt-36 text-center lg:pb-28 lg:pt-44">
         {eyebrow ? (
           /* 11px text on the light canvas — needs `--brand-solid` for AA, see
              the note on the same eyebrow in section-header.tsx. */
-          <p className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.16em] text-brand-solid">
-            <span className="h-px w-6 bg-brand/50" aria-hidden />
+          <p className="glass mx-auto inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[12px] font-medium text-foreground/80">
+            <span className="size-1.5 rounded-full bg-brand shadow-[0_0_8px_oklch(0.68_0.16_68)]" aria-hidden />
             {eyebrow}
           </p>
         ) : null}
 
-        <h1 className="mt-6 font-display text-[36px] font-semibold leading-[1.05] tracking-[-0.035em] text-balance sm:text-[48px]">
+        <h1 className="text-stage-gradient mt-6 font-display text-[40px] font-semibold leading-[1.02] tracking-[-0.04em] text-balance sm:text-[56px] lg:text-[64px]">
           {title}
         </h1>
 
-        <p className="mt-5 max-w-[56ch] text-[16px] leading-7 text-pretty text-muted-foreground">
+        <p className="mx-auto mt-6 max-w-[56ch] text-[17px] leading-8 text-pretty text-foreground/70">
           {description}
         </p>
 
         {(primaryCta || secondaryCta) && (
-          <div className="mt-8 flex flex-wrap items-center gap-3">
+          <div className="mt-10 flex flex-wrap items-center justify-center gap-3">
             {primaryCta ? (
               <Button
                 variant="brand"
                 size="lg"
-                className="group h-11 gap-2 px-7"
+                className="group h-12 gap-2 rounded-md px-7 shadow-[inset_0_1px_0_oklch(1_0_0/0.3),0_10px_30px_-10px_oklch(0.68_0.16_68/0.8)] active:scale-[0.98]"
                 render={<Link href={primaryCta.href} />}
               >
                 {primaryCta.label}
@@ -74,8 +66,8 @@ export function PageHero({ eyebrow, title, description, primaryCta, secondaryCta
             {secondaryCta ? (
               <Button
                 size="lg"
-                variant="outline"
-                className="h-11 border-border bg-card px-6"
+                variant="ghost"
+                className="glass h-12 rounded-md px-6 text-foreground hover:bg-white/10 active:scale-[0.98]"
                 render={<Link href={secondaryCta.href} />}
               >
                 {secondaryCta.label}

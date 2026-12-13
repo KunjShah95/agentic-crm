@@ -1,10 +1,13 @@
 import { db } from "@/lib/db"
 import { PermissionError } from "@/lib/errors"
+import { enterTenant, isRlsEnforced } from "@/lib/tenant-context"
 import type { Prisma, Role } from "@/lib/generated/prisma/client"
 
-// SALES/BROKER/VIEWER sit at the MEMBER baseline for min-role gates; broker
+// SALES/BROKER sit at the MEMBER baseline for min-role gates; broker
 // visibility is narrowed separately via brokerScopeFilter, not by rank.
-const ROLE_RANK: Record<Role, number> = { VIEWER: 0, BROKER: 0, MEMBER: 0, SALES: 0, ADMIN: 1, OWNER: 2 }
+// VIEWER is deliberately below the baseline: a read-only role must fail a
+// `minRole: "MEMBER"` gate, which a shared rank of 0 could not express.
+const ROLE_RANK: Record<Role, number> = { VIEWER: -1, BROKER: 0, MEMBER: 0, SALES: 0, ADMIN: 1, OWNER: 2 }
 
 export function hasMinRole(role: Role, minRole?: Role) {
   if (!minRole) return true
@@ -98,6 +101,9 @@ export async function requireWorkspaceMember(
       `This action requires the ${minRole} role (you're a ${membership.role}).`
     )
   }
+  // Membership is proven: from here on every query in this request may run
+  // under the tenant GUC so RLS (when enforced) can scope it.
+  if (isRlsEnforced()) enterTenant(workspaceId)
   return membership
 }
 
@@ -192,6 +198,7 @@ export async function resolveViewerScope(
   })
   if (!membership) return null
 
+  if (isRlsEnforced()) enterTenant(workspaceId)
   // Only BROKER needs the extra lookup. Resolving it for every role would add a
   // query to every page render to serve a filter that is a no-op for everyone
   // else.

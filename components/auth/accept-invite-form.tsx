@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
-import { useSession } from "next-auth/react"
+import { useSession } from "@/lib/auth-client"
 import { LoaderCircle } from "lucide-react"
 
 import { acceptInviteAction } from "@/lib/actions/auth"

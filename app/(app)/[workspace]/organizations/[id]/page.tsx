@@ -20,7 +20,6 @@ import {
 } from "@/modules/organizations/queries"
 import { OrgDetailActions } from "@/components/organizations/org-detail-actions"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
-import { Badge } from "@/components/ui/badge"
 import {
   Card,
   CardContent,
@@ -263,15 +262,6 @@ export default async function OrganizationDetailPage({
                           </Link>
                         </TableCell>
                         <TableCell>
-                          <Badge
-                            variant="outline"
-                            style={{
-                              borderColor: deal.stage.color,
-                              color: deal.stage.color,
-                            }}
-                          >
-                            {deal.stage.name}
-                          </Badge>
                         </TableCell>
                         <TableCell className="text-right">
                           {formatMoney(deal.value, deal.currency)}

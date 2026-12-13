@@ -3,6 +3,8 @@
 import { db } from "@/lib/db"
 import { auth } from "@/lib/auth"
 import { PermissionError } from "@/lib/errors"
+import { writeAudit } from "@/lib/audit"
+import { listBuyerVisibleUpdates } from "@/modules/property/queries"
 import crypto from "crypto"
 
 /** Upper bound on a portal grant. The default of 30 days is a product
@@ -55,7 +57,51 @@ export async function createBuyerAccess(
 
   const token = crypto.randomBytes(24).toString("hex")
   const expiresAt = new Date(Date.now() + days * 24 * 60 * 60 * 1000)
-  return db.buyerPortalAccess.create({ data: { workspaceId, contactId: contact.id, token, expiresAt } })
+  const created = await db.buyerPortalAccess.create({ data: { workspaceId, contactId: contact.id, token, expiresAt } })
+  await writeAudit({
+    workspaceId,
+    actorId: userId,
+    action: "buyer_access.created",
+    entity: "BuyerPortalAccess",
+    entityId: created.id,
+    meta: { contactId: contact.id, expiresAt: expiresAt.toISOString() },
+  })
+  return created
+}
+
+/**
+ * Revoke a share link by deleting the grant.
+ *
+ * Expiry was previously the only way a link could stop working, so a leaked or
+ * mistakenly forwarded link stayed valid for up to a year. Deleting the row is
+ * the revocation: every read resolves the grant by token, so a deleted grant is
+ * indistinguishable from one that never existed.
+ */
+export async function revokeBuyerAccess(workspaceId: string, accessId: string) {
+  const session = await auth()
+  const userId = session?.user?.id
+  if (!userId) throw new PermissionError("You must be signed in to revoke a buyer portal.")
+
+  const { requireWorkspaceMember } = await import("@/lib/permissions")
+  await requireWorkspaceMember(workspaceId, userId)
+
+  // Scoped lookup first: `delete({ where: { id } })` alone would let a member of
+  // one workspace revoke another tenant's grant if they knew the id.
+  const grant = await db.buyerPortalAccess.findFirst({
+    where: { id: accessId, workspaceId },
+    select: { id: true },
+  })
+  if (!grant) throw new PermissionError("That share link is not in this workspace.")
+
+  await db.buyerPortalAccess.delete({ where: { id: grant.id } })
+  await writeAudit({
+    workspaceId,
+    actorId: userId,
+    action: "buyer_access.revoked",
+    entity: "BuyerPortalAccess",
+    entityId: grant.id,
+  })
+  return { revoked: true }
 }
 
 export async function getBuyerPortal(token: string) {
@@ -64,8 +110,45 @@ export async function getBuyerPortal(token: string) {
   if (access.expiresAt < new Date()) return null
   await db.buyerPortalAccess.update({ where: { token }, data: { lastSeenAt: new Date() } })
   const deals = await db.deal.findMany({ where: { contactId: access.contactId, workspaceId: access.workspaceId }, include: { unit: true, payments: true, costSheet: true } })
-  const docs = await db.generatedDocument.findMany({ where: { workspaceId: access.workspaceId, contactId: access.contactId } as never, take: 20, orderBy: { createdAt: "desc" } }).catch(() => [] as never[])
-  // fallback: docs by deal
-  const dealDocs = deals.length ? await db.generatedDocument.findMany({ where: { workspaceId: access.workspaceId, dealId: { in: deals.map((d) => d.id) } }, take: 20 }) : []
-  return { access, deals, docs: (docs as unknown as { length: number }).length ? docs : dealDocs }
+
+  // Documents reach a buyer through their deals. `GeneratedDocument` has no
+  // contactId column, so the previous contactId-filtered query always threw and
+  // silently fell back; this is the only correct path.
+  const docs = deals.length
+    ? await db.generatedDocument.findMany({
+        where: { workspaceId: access.workspaceId, dealId: { in: deals.map((d) => d.id) } },
+        include: { template: { select: { name: true, kind: true } } },
+        take: 20,
+        orderBy: { createdAt: "desc" },
+      })
+    : []
+
+  const projectIds = [...new Set(deals.map((d) => d.unit?.projectId).filter((id): id is string => Boolean(id)))]
+  const updates = await listBuyerVisibleUpdates(access.workspaceId, projectIds)
+
+  return { access, deals, docs, updates }
+}
+
+/**
+ * Resolve one document for a buyer token, enforcing the same boundary as the
+ * portal page: unexpired grant → contact → that contact's deals → document.
+ * Used by the buyer PDF route so a token cannot read an arbitrary document id.
+ */
+export async function getBuyerDocument(token: string, documentId: string) {
+  const access = await db.buyerPortalAccess.findUnique({
+    where: { token },
+    select: { workspaceId: true, contactId: true, expiresAt: true },
+  })
+  if (!access || access.expiresAt < new Date()) return null
+
+  const deals = await db.deal.findMany({
+    where: { contactId: access.contactId, workspaceId: access.workspaceId },
+    select: { id: true },
+  })
+  if (!deals.length) return null
+
+  return db.generatedDocument.findFirst({
+    where: { id: documentId, workspaceId: access.workspaceId, dealId: { in: deals.map((d) => d.id) } },
+    select: { id: true, renderedHtml: true, template: { select: { name: true, kind: true } } },
+  })
 }

@@ -3,6 +3,7 @@
 import { db } from "@/lib/db"
 import { requireWorkspaceMember } from "@/lib/permissions"
 import { auth } from "@/lib/auth"
+import { writeAudit } from "@/lib/audit"
 import { brokerSchema, commissionSchema } from "@/lib/validators/re"
 import { computeCommission } from "./commission"
 
@@ -33,7 +34,7 @@ export async function onboardBroker(input: { workspaceId: string; data: unknown 
  * via computeCommission (explicit amount wins, else pct). ADMIN+.
  */
 export async function assignCommission(input: { workspaceId: string; data: unknown }) {
-  await authed(input.workspaceId, "ADMIN")
+  const userId = await authed(input.workspaceId, "ADMIN")
   const p = commissionSchema.parse(input.data)
   const deal = await db.deal.findFirst({
     where: { id: p.dealId, workspaceId: input.workspaceId },
@@ -55,5 +56,15 @@ export async function assignCommission(input: { workspaceId: string; data: unkno
       amount,
       status: "PENDING",
     },
+  }).then(async (rule) => {
+    await writeAudit({
+      workspaceId: input.workspaceId,
+      actorId: userId,
+      action: "commission.assigned",
+      entity: "CommissionRule",
+      entityId: rule.id,
+      meta: { dealId: p.dealId, brokerId: p.brokerId, amount },
+    })
+    return rule
   })
 }

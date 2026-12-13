@@ -2,6 +2,7 @@ import { SiteHeader } from "@/components/landing/site-header"
 import { SiteFooter } from "@/components/landing/sections/site-footer"
 import { CookieBanner } from "@/components/landing/cookie-banner"
 import { StickyMobileCta } from "@/components/landing/sticky-mobile-cta"
+import { SpotlightTracker } from "@/components/landing/spotlight-tracker"
 
 type Props = {
   children: React.ReactNode
@@ -17,6 +18,7 @@ export function MarketingChrome({ children, isAuthed, workspaceSlug, bare }: Pro
       {!bare && <SiteHeader isAuthed={isAuthed} workspaceSlug={workspaceSlug} />}
       <main id="main">{children}</main>
       {!bare && <SiteFooter isAuthed={isAuthed} workspaceSlug={workspaceSlug} />}
+      <SpotlightTracker />
       <CookieBanner />
       <StickyMobileCta />
     </div>

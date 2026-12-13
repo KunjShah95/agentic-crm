@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
-import { ShieldCheck, Shield, Trash2, UserRound, X } from "lucide-react"
+import { Shield, Trash2, UserRound, X } from "lucide-react"
 
 import {
   cancelInviteAction,
@@ -10,7 +10,6 @@ import {
   updateMemberRoleAction,
 } from "@/lib/actions/settings"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   Select,
@@ -28,12 +27,6 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { formatDate, initials } from "@/lib/format"
-
-const ROLE_BADGE: Record<string, { label: string; className: string }> = {
-  OWNER: { label: "Owner", className: "" },
-  ADMIN: { label: "Admin", className: "bg-primary/10 text-primary border-primary/20" },
-  MEMBER: { label: "Member", className: "" },
-}
 
 export function MembersManager({
   workspaceId,
@@ -107,7 +100,6 @@ export function MembersManager({
           </TableHeader>
           <TableBody>
             {members.map((m) => {
-              const badge = ROLE_BADGE[m.role] ?? ROLE_BADGE.MEMBER
               const isSelf = m.user.id === currentUserId
               return (
                 <TableRow key={m.userId}>
@@ -133,12 +125,7 @@ export function MembersManager({
                     </div>
                   </TableCell>
                   <TableCell>
-                    {m.role === "OWNER" ? (
-                      <Badge variant="outline" className="gap-1">
-                        <ShieldCheck className="size-3" />
-                        Owner
-                      </Badge>
-                    ) : canManage ? (
+                    {m.role === "OWNER" ? null : canManage ? (
                       <Select
                         value={m.role}
                         onValueChange={(role) => role && changeRole(m.user.id, role)}
@@ -161,9 +148,7 @@ export function MembersManager({
                           </SelectItem>
                         </SelectContent>
                       </Select>
-                    ) : (
-                      <Badge variant="outline">{badge.label}</Badge>
-                    )}
+                    ) : null}
                   </TableCell>
                   <TableCell className="hidden text-sm text-muted-foreground sm:table-cell">
                     {formatDate(m.createdAt)}

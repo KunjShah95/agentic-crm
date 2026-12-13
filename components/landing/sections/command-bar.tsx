@@ -65,7 +65,7 @@ export function CommandBarSection() {
             body="Estate360 finds the lead, drafts the message, books the visit or pulls the demand letter. No drilling through menus to find the button that does it."
           />
 
-          <div className="min-w-0 rounded-md border border-border/70 bg-card p-5 shadow-e2">
+          <div className="spotlight min-w-0 rounded-md border border-border/70 bg-card p-5 shadow-e2">
             <div className="flex items-center gap-2 border-b border-border/60 pb-4">
               <Kbd className="text-[10px]">⌘</Kbd>
               <Kbd className="text-[10px]">K</Kbd>

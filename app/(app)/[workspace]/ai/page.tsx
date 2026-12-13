@@ -5,7 +5,6 @@ import { brokerScopeFilter, resolveViewerScope } from "@/lib/permissions"
 import { getReportsSnapshot } from "@/modules/reports/queries"
 import { revenueForecast, collectionForecast, dealFunnel, topDeals, collectionsTimeline } from "@/modules/ai/forecast"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { askPipeline } from "@/modules/ai/ask"
@@ -89,9 +88,7 @@ export default async function AIPage({
           </CardHeader>
           <CardContent className="text-sm">
             <div className="flex flex-wrap gap-1">
-              {snapshot.funnel.slice(0, 4).map((r) => (
-                <Badge key={r.stage} variant="secondary" className="text-xs tabular-nums">{r.stage}: {r.count}</Badge>
-              ))}
+              {snapshot.funnel.slice(0, 4).map(() => null)}
             </div>
           </CardContent>
         </Card>
@@ -176,9 +173,6 @@ export default async function AIPage({
                 </div>
                 <div className="text-right shrink-0">
                   <div className="font-medium tabular-nums">₹{entry.amount.toLocaleString("en-IN")}</div>
-                  <Badge variant={entry.status === "OVERDUE" ? "destructive" : "secondary"} className="text-[10px]">
-                    {entry.status}
-                  </Badge>
                 </div>
               </div>
             ))
